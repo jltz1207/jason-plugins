@@ -1,9 +1,9 @@
 {
   "name": "sync",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Session Sync",
-  "description": "Sync Claude desktop app sessions from other accounts on this computer into the current account",
+  "description": "Sync Claude Code sessions between WSL and Windows, and desktop app sessions from other accounts into the current one",
   "author": { "name": "Jason" },
   "license": "MIT",
-  "keywords": ["desktop", "sessions", "account", "sidebar", "sync"]
+  "keywords": ["wsl", "windows", "desktop", "sessions", "account", "resume", "sync"]
 }

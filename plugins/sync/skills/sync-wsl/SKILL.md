@@ -1,10 +1,10 @@
 ---
-name: sync-sessions
-description: Two-way sync of Claude Code session transcripts between WSL2 and Windows (~/.claude/projects and %USERPROFILE%\.claude\projects), rewriting cwd so /resume on either side lists every session. Use when the user runs /wsl-sync:sync-sessions or asks to sync / copy / move Claude sessions between WSL and Windows, or says a session from the other side is missing in /resume.
+name: sync-wsl
+description: Two-way sync of Claude Code session transcripts between WSL2 and Windows (~/.claude/projects and %USERPROFILE%\.claude\projects), rewriting cwd so /resume on either side lists every session. Use when the user runs /sync:sync-wsl or asks to sync / copy / move Claude sessions between WSL and Windows, or says a session from the other side is missing in /resume.
 argument-hint: "[--apply] [--include-active]"
 ---
 
-# /wsl-sync:sync-sessions
+# /sync:sync-wsl
 
 Copy Claude Code sessions between the WSL and Windows `~/.claude/projects` folders, so `/resume` works from both.
 
@@ -35,7 +35,7 @@ Options: `--apply` (write; default is dry-run), `--include-active`, `--active-mi
 ## Example
 
 ```
-> /wsl-sync:sync-sessions
+> /sync:sync-wsl
 
 Dry-run：
 - WSL -> Windows：109 個 session（C--Users-jthlee 41、C--Repos-mbx 14 ...）
