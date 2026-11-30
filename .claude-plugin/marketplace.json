@@ -16,6 +16,11 @@
       "name": "sync",
       "source": "./plugins/sync",
       "description": "Sync Claude Code sessions between WSL and Windows, and desktop app sessions from other accounts into the current one"
+    },
+    {
+      "name": "markdown-tools",
+      "source": "./plugins/markdown-tools",
+      "description": "Convert Markdown notes into standalone HTML pages with mermaid, callouts and a table of contents"
     }
   ]
 }
