@@ -203,11 +203,19 @@ def copy_session(src_side, src, dst_side, dst, stamp, apply):
             continue
         out = dst_dir / f.relative_to(src_dir)
         st = f.stat()
-        if out.exists() and out.stat().st_size == st.st_size and out.stat().st_mtime >= st.st_mtime:
-            continue
         if f.suffix == ".jsonl":
-            atomic_write(out, local_text(dst_side, canon_text(src_side, f)), st.st_mtime, dst_side.private)
+            # cwd rewriting changes the length, so compare converted content, not size.
+            text = local_text(dst_side, canon_text(src_side, f))
+            if out.exists() and read_text(out) == text:
+                continue
+            if out.exists():
+                backup(dst_side, out, stamp)
+            atomic_write(out, text, st.st_mtime, dst_side.private)
         else:
+            if out.exists() and out.stat().st_size == st.st_size and out.stat().st_mtime >= st.st_mtime:
+                continue
+            if out.exists():
+                backup(dst_side, out, stamp)
             out.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(f, out)
             if dst_side.private:
