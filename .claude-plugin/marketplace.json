@@ -16,6 +16,11 @@
       "name": "wsl-sync",
       "source": "./plugins/wsl-sync",
       "description": "Two-way sync of Claude Code sessions between WSL2 and Windows"
+    },
+    {
+      "name": "sync",
+      "source": "./plugins/sync",
+      "description": "Sync Claude desktop app sessions from other accounts on this computer into the current account"
     }
   ]
 }

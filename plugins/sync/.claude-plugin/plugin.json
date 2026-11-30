@@ -1,0 +1,9 @@
+{
+  "name": "sync",
+  "version": "0.1.0",
+  "displayName": "Session Sync",
+  "description": "Sync Claude desktop app sessions from other accounts on this computer into the current account",
+  "author": { "name": "Jason" },
+  "license": "MIT",
+  "keywords": ["desktop", "sessions", "account", "sidebar", "sync"]
+}
