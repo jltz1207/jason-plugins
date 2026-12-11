@@ -1,0 +1,9 @@
+{
+  "name": "journal",
+  "version": "0.1.0",
+  "displayName": "Journal",
+  "description": "Summarise what was done on a given day across every Claude Code session",
+  "author": { "name": "Jason" },
+  "license": "MIT",
+  "keywords": ["daily", "recap", "summary", "sessions", "journal"]
+}
