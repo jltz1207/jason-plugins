@@ -28,6 +28,11 @@
       "name": "journal",
       "source": "./plugins/journal",
       "description": "Summarise what was done on a given day across every Claude Code session"
+    },
+    {
+      "name": "sql-tools",
+      "source": "./plugins/sql-tools",
+      "description": "Explain SQL scripts step by step with fake data run on a dev database (temp tables only)"
     }
   ]
 }
