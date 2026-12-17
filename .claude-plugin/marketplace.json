@@ -33,6 +33,11 @@
       "name": "sql-tools",
       "source": "./plugins/sql-tools",
       "description": "Explain SQL scripts step by step with fake data run on a dev database (temp tables only)"
+    },
+    {
+      "name": "dev-tools",
+      "source": "./plugins/dev-tools",
+      "description": "Write detailed manual test cases after a bug fix or new feature, for testers who do not know the system"
     }
   ]
 }
