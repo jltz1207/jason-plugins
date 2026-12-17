@@ -1,0 +1,8 @@
+{
+  "name": "repo-learning",
+  "displayName": "Repo Learning",
+  "description": "Learn an unfamiliar repo Socratic-style: outside-in tour, trace one flow end-to-end, and a quiz grounded in the code",
+  "author": { "name": "Jason" },
+  "license": "MIT",
+  "keywords": ["learning", "codebase", "architecture", "onboarding", "quiz"]
+}

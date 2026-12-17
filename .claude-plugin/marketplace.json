@@ -38,6 +38,11 @@
       "name": "dev-tools",
       "source": "./plugins/dev-tools",
       "description": "Write detailed manual test cases after a bug fix or new feature, for testers who do not know the system"
+    },
+    {
+      "name": "repo-learning",
+      "source": "./plugins/repo-learning",
+      "description": "Learn an unfamiliar repo Socratic-style: outside-in tour, trace one flow end-to-end, and a quiz grounded in the code"
     }
   ]
 }
