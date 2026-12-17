@@ -1,6 +1,5 @@
 {
   "name": "sql-tools",
-  "version": "0.1.0",
   "displayName": "SQL Tools",
   "description": "Explain SQL scripts step by step with fake data run on a dev database (temp tables only)",
   "author": { "name": "Jason" },

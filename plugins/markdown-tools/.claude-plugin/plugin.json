@@ -1,6 +1,5 @@
 {
   "name": "markdown-tools",
-  "version": "0.1.0",
   "displayName": "Markdown Tools",
   "description": "Convert Markdown notes into standalone HTML pages with mermaid, callouts and a table of contents",
   "author": { "name": "Jason" },

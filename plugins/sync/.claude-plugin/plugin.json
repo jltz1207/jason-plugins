@@ -1,6 +1,5 @@
 {
   "name": "sync",
-  "version": "0.2.0",
   "displayName": "Session Sync",
   "description": "Sync Claude Code sessions between WSL and Windows, and desktop app sessions from other accounts into the current one",
   "author": { "name": "Jason" },

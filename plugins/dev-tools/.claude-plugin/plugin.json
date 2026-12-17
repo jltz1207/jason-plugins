@@ -1,6 +1,5 @@
 {
   "name": "dev-tools",
-  "version": "0.1.0",
   "displayName": "Dev Tools",
   "description": "Write detailed manual test cases after a bug fix or new feature, for testers who do not know the system",
   "author": { "name": "Jason" },
