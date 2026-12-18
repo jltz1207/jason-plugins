@@ -137,6 +137,7 @@ def plan(a):
         "today": today.isoformat(),
         "pc": pc_name(),
         "log_dir": str(log_dir),
+        "projects": str(log_dir / "projects.json") if (log_dir / "projects.json").exists() else None,
         "first_run": not logs,
         "dates": [
             {
@@ -324,8 +325,8 @@ def main():
     c.add_argument("date")
     c.add_argument("--root", default=str(Path.home() / ".claude" / "projects"))
     c.add_argument("--max-chars", type=int, default=400)
-    c.add_argument("--projects", default=str(default_log_dir().parent / "projects.json"),
-                   help="project rules (default: session-logs/projects.json)")
+    c.add_argument("--projects", default=str(default_log_dir() / "projects.json"),
+                   help="project rules (default: session-logs/<PC name>/projects.json)")
     a = ap.parse_args()
     plan(a) if a.cmd == "plan" else collect(a)
 

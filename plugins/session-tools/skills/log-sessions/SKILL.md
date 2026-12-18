@@ -1,6 +1,6 @@
 ---
 name: log-sessions
-description: Write one daily log file per day with sessions (e.g. session-logs/<PC name>/20261212.md) recording what was done in every Claude Code session (CLI, desktop app, all projects), grouped by project (rules in session-logs/projects.json) with one lettered entry per session, in a fixed Traditional Chinese template. First run covers the last 7 days including today; later runs fill the gap after the latest log up to today. Today's file is named with an "x" (20261218x.md) and is replaced on the next run. Use when the user runs /log-sessions or asks to log / record / journal their Claude sessions or daily work.
+description: Write one daily log file per day with sessions (e.g. session-logs/<PC name>/20261212.md) recording what was done in every Claude Code session (CLI, desktop app, all projects), grouped by project (rules in session-logs/<PC name>/projects.json) with one lettered entry per session, in a fixed Traditional Chinese template. First run covers the last 7 days including today; later runs fill the gap after the latest log up to today. Today's file is named with an "x" (20261218x.md) and is replaced on the next run. Use when the user runs /log-sessions or asks to log / record / journal their Claude sessions or daily work.
 argument-hint: "[--days N] [--log-dir DIR]"
 ---
 
@@ -49,7 +49,8 @@ and is printed by `plan` as `pc`.
    only when a session's outcome is unclear. Subagents are skipped and forked / continued sessions
    are deduped. A session spanning several days appears on each day with that day's messages only.
 
-   **Project** comes from the rules in `session-logs/projects.json` (`--projects` to use another file),
+   **Project** comes from the rules in `session-logs/<PC name>/projects.json`, this PC's own file next
+   to its logs (`plan` prints its path as `projects`, or `null` if missing; `--projects` to use another file),
    applied to every cwd the session's messages ran in; the project with most messages wins. First match:
    1. `overrides`: cwd prefix → name, longest prefix first (fix a wrong mapping here).
    2. Ticket folder under a `ticket_roots` entry: `Logs\#LOGIT012345_…\sql-request\result` →
@@ -63,7 +64,8 @@ and is printed by `plan` as `pc`.
       `AppData` scratch workspaces), or a ticket root path without a ticket number.
    6. Otherwise the cwd's folder name.
    Use the collector's project name as is; do not re-derive it from the title. If `projects.json` is
-   missing, only rules 4–6 apply: tell the user and offer to create it (ticket roots, containers, other).
+   missing (`projects: null`), only rules 4–6 apply: tell the user and offer to create it in this PC's
+   folder (ticket roots, containers, other).
 3. Write the file for that date with [reference/log-template.md](reference/log-template.md):
    - Group by **project**: one `## N. <project>` section per project, ordered by the start time of its
      first session; `其他` goes last. Under it, one `### a. <session title>` per session in start-time order, lettered a, b, c… and
