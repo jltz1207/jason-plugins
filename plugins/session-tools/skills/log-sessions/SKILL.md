@@ -65,7 +65,8 @@ and is printed by `plan` as `pc`.
    Use the collector's project name as is; do not re-derive it from the title.
 3. Write the file for that date with [reference/log-template.md](reference/log-template.md):
    - Group by **project**: one `## N. <project>` section per project, ordered by the start time of its
-     first session; `其他` goes last. Under it, one `### <session title>` per session in start-time order.
+     first session; `其他` goes last. Under it, one `### a. <session title>` per session in start-time order, lettered a, b, c… and
+     restarting at a in each project.
      Sections are separated by `---`; sessions inside a project are not.
    - Each session keeps both tables of the template: the info table (路徑, Branch, 時間, Ticket, Session)
      and the work table (做了什麼, 結果, 未完成／待辦). 路徑 is the session's cwd.

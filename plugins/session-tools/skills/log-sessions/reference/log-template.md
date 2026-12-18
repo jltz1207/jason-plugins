@@ -9,7 +9,7 @@
 
 ## 1. {專案名，照 collector 的 project}
 
-### {session 標題}
+### a. {session 標題}
 
 |  |  |
 |---|---|
@@ -43,7 +43,7 @@
 
 <br/>
 
-### {同一專案的下一個 session}
+### b. {同一專案的下一個 session}
 …
 
 ---
