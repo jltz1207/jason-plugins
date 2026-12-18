@@ -1,6 +1,6 @@
 # skh
 
-工作用 skills：開 log ticket、寫測試案例、root-cause 報告 email、release notes、解釋 SQL。
+工作用 skills：開 log ticket、寫測試案例、root-cause 報告 email、release notes、解釋 SQL、CSV 轉格式化 Excel。
 
 ## 安裝
 
@@ -17,3 +17,4 @@
 | email-report | `/skh:email-report [recipient] [extra instructions]` | Short English root-cause report email ("Dear Cody, After checking, I have found the cause. ...") |
 | release-notes | `/skh:release-notes [change, SR / LOG no., background]` | One Traditional Chinese release-note line per change, e.g. `新增PE underspending 報表欄位 (SR0827)` |
 | explain-sql | `/skh:explain-sql <file.sql> [步驟、行或 expression]` | 逐步解釋 SQL；需要時用假資料在 dev 實際執行（只用 temp table，不改資料），寫成 `demo/demo_fake_data.sql` 和 `demo/demo_explained.md` |
+| format-csv | `/skh:format-csv <資料夾或 file.csv ...> [--out <path.xlsx>]` | 把資料夾內的 CSV（例如 SQL 查詢結果）合併成一個格式化的 `[FORMATTED] <name>.xlsx`：每個 CSV 一個 sheet、凍結首列、篩選、自動欄寬；分析後可標示問題列並加 Summary sheet |
