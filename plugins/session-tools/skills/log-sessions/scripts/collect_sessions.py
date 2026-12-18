@@ -6,8 +6,9 @@ Usage:
 
 plan    : decide which dates to scan. Logs live in session-logs/<PC name>/.
           No log yet -> the last N days (default 7, today included). Otherwise
-          from the latest logged date (an unfinished "x" file or a finished one)
-          to today, inclusive. Days without sessions get no file.
+          from the latest log to today: an unfinished "x" day is redone, a
+          finished day is complete so the scan starts the day after it.
+          Days without sessions get no file.
           Prints JSON: dates, file name per date, and stale "x" files to delete.
 collect : print a digest of every session that has messages on that local date
           (all projects under ~/.claude/projects, subagents skipped,
@@ -18,7 +19,11 @@ import argparse, datetime as dt, json, os, platform, re, sys
 from pathlib import Path
 
 NAME = re.compile(r"^(\d{8})(x?)\.md$")
-TICKET = re.compile(r"(?:LOG[\\/ ]?IT|LOG|IT|SR)[-_ \\/#]?\d{3,}", re.I)
+# Upper case only, not glued to a preceding letter: avoids "log 20261212", "it 2026", "Split 123".
+TICKET = re.compile(r"(?<![A-Za-z])(?:LOG[\\/ ]?IT|LOG|IT|SR)[-_ \\/#]?\d{3,}")
+COMMAND = re.compile(r"<command-name>\s*(/[^<\s]+)\s*</command-name>")
+COMMAND_ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.S)
+SELF = "log-sessions"  # sessions that only ran this skill are skipped
 
 
 def tickets_in(s):
@@ -45,7 +50,10 @@ def plan(a):
             if m:
                 logs.setdefault(dt.datetime.strptime(m[1], "%Y%m%d").date(), []).append(f.name)
     if logs:
-        start = max(logs)
+        latest = max(logs)
+        # an unfinished "x" day is redone; a finished day is complete, so start after it
+        unfinished = any(n.endswith("x.md") for n in logs[latest])
+        start = latest if unfinished else latest + dt.timedelta(days=1)
     else:
         start = today - dt.timedelta(days=a.days - 1)
     dates, d = [], start
@@ -86,6 +94,16 @@ def text_of(content):
         return "\n".join(c.get("text", "") for c in content
                          if isinstance(c, dict) and c.get("type") == "text")
     return ""
+
+
+def command_of(s):
+    """'<command-name>/skh:release-notes</command-name>...<command-args>x</command-args>'
+    -> ('/skh:release-notes', 'x'); None if s is not a slash command."""
+    m = COMMAND.search(s)
+    if not m:
+        return None
+    a = COMMAND_ARGS.search(s)
+    return m[1], (a[1].strip() if a else "")
 
 
 def is_noise(s):
@@ -132,7 +150,15 @@ def collect(a):
                 branch = o.get("gitBranch") or branch
                 txt = text_of((o.get("message") or {}).get("content"))
                 if o["type"] == "user":
-                    if o.get("isMeta") or is_noise(txt):
+                    if o.get("isMeta"):
+                        continue
+                    cmd = command_of(txt) if txt.lstrip().startswith("<command-") else None
+                    if cmd:
+                        name, args = cmd
+                        if not args and ":" not in name and name != "/" + SELF:
+                            continue  # built-in command without content, e.g. /export
+                        txt = f"{name} {args}".strip()
+                    elif is_noise(txt):
                         continue
                     if last_a:
                         events.append(("A", *last_a))
@@ -144,7 +170,10 @@ def collect(a):
                     tickets |= tickets_in(txt)
         if last_a:
             events.append(("A", *last_a))
-        if any(e[0] == "U" for e in events):
+        prompts = [e[2] for e in events if e[0] == "U"]
+        if prompts and all(p.split()[0].endswith(SELF) for p in prompts):
+            continue  # only ran log-sessions itself
+        if prompts:
             tickets |= tickets_in(cwd)
             sessions.append((events[0][1], f, cwd, branch, title, events, tickets))
 

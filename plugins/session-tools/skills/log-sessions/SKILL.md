@@ -1,6 +1,6 @@
 ---
 name: log-sessions
-description: Write one daily log file per day with sessions (e.g. session-logs/<PC name>/20261212.md) recording what was done in every Claude Code session (CLI, desktop app, all projects), session by session, in a fixed Traditional Chinese template. First run covers the last 7 days including today; later runs fill the gap from the latest log up to today. Today's file is named with an "x" (20261218x.md) and is replaced on the next run. Use when the user runs /log-sessions or asks to log / record / journal their Claude sessions or daily work.
+description: Write one daily log file per day with sessions (e.g. session-logs/<PC name>/20261212.md) recording what was done in every Claude Code session (CLI, desktop app, all projects), session by session, in a fixed Traditional Chinese template. First run covers the last 7 days including today; later runs fill the gap after the latest log up to today. Today's file is named with an "x" (20261218x.md) and is replaced on the next run. Use when the user runs /log-sessions or asks to log / record / journal their Claude sessions or daily work.
 argument-hint: "[--days N] [--log-dir DIR]"
 ---
 
@@ -26,9 +26,11 @@ and is printed by `plan` as `pc`.
    ```
    It prints JSON with `dates` (each with its target `file` and `existing` files) and `delete`.
    - No log yet: the last `--days` days (default 7), today included, e.g. 2026-12-12 → 2026-12-18.
-   - Otherwise: from the latest logged date (finished or `x`) to today, inclusive. Example: latest log
-     `20261201.md` → write 2026-12-01 … 2026-12-18. The latest date is redone because it may have had
-     sessions after it was logged.
+   - Latest log is an `x` file (e.g. `20261210x.md`): that day was not over when logged, so redo it:
+     2026-12-10 … 2026-12-18.
+   - Latest log is finished (e.g. `20261201.md`): that day is complete, so start the day after:
+     2026-12-02 … 2026-12-18.
+   - Today is always included.
    If the folder does not exist, create it. Tell the user the date range before writing.
 2. For each date, collect that day's activity into the scratchpad:
    ```
@@ -36,7 +38,9 @@ and is printed by `plan` as `pc`.
    ```
    Each session shows title, project (cwd), branch, session id, time span, ticket candidates
    (LOG/IT/SR numbers found in the cwd or messages) and every user prompt with Claude's final reply
-   per turn, clipped to `--max-chars` (default 400). Read it in parts if long; raise `--max-chars`
+   per turn, clipped to `--max-chars` (default 400). Slash-command prompts appear as
+   `/skh:release-notes write notes for the patch`; built-in commands without arguments (`/export`) are
+   dropped. A session whose only prompts are `log-sessions` runs is skipped. Read it in parts if long; raise `--max-chars`
    only when a session's outcome is unclear. Subagents are skipped and forked / continued sessions
    are deduped. A session spanning several days appears on each day with that day's messages only.
 3. Write the file for that date with [reference/log-template.md](reference/log-template.md):
@@ -50,8 +54,13 @@ and is printed by `plan` as `pc`.
 4. Delete every file listed in `delete` (old `x` files whose date is now finished, or an outdated
    `x` / final file for the same date) after the new file is written.
 5. Report: the PC folder, the date range, files written and deleted, days skipped for having no sessions,
-   and per day the session count. Do not paste the
-   logs into chat.
+   and per day the session count. Do not paste the logs into chat.
+
+## Limits
+
+- Only this PC's Windows transcripts (`%USERPROFILE%\.claude\projects`) are read. Sessions run inside WSL
+  live in the WSL home and are not logged; run `/sync:sync-wsl` first to copy them over. Cloud sessions
+  and other accounts are not included either.
 
 ## Rules
 
@@ -60,5 +69,6 @@ and is printed by `plan` as `pc`.
 - Record only what the transcripts show. Never invent outcomes; if a turn has no final reply, write that
   the session ended unfinished.
 - Redact secrets (passwords, tokens, keys) if any appear in the transcripts.
-- Include the current session in today's `x` file; it will be completed on the next run.
+- Include the current session in today's `x` file (unless it only ran this skill); it will be completed on
+  the next run.
 - Do not edit finished `YYYYMMDD.md` files other than those in the planned range.
