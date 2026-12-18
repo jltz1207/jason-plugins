@@ -1,8 +1,17 @@
 {
   "name": "session-tools",
   "displayName": "Session Tools",
-  "description": "Compact the current conversation into a handoff document for another agent",
-  "author": { "name": "Jason" },
+  "description": "Compact the current conversation into a handoff document, and write daily logs of every Claude Code session",
+  "author": {
+    "name": "Jason"
+  },
   "license": "MIT",
-  "keywords": ["handoff", "session", "context"]
+  "keywords": [
+    "handoff",
+    "session",
+    "context",
+    "log",
+    "journal",
+    "daily"
+  ]
 }

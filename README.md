@@ -17,7 +17,7 @@ Jason 個人的 Claude Code plugin marketplace，用來在各裝置同步 skills
 | [markdown-tools](plugins/markdown-tools) | `md-to-html` | 把 Markdown 筆記轉成獨立 HTML（mermaid、callout、目錄） |
 | [sync](plugins/sync) | `sync-wsl`、`sync-all-desk-session` | 同步 WSL 與 Windows 的 session，以及把其他帳號的 desktop app session 複製到目前帳號 |
 | [dev-tools](plugins/dev-tools) | `codebase-review` | 審查整個 codebase 的架構、工程健康度與風險 |
-| [session-tools](plugins/session-tools) | `handoff` | 把目前對話整理成 handoff 文件給下一個 agent |
+| [session-tools](plugins/session-tools) | `handoff`、`log-sessions` | 把目前對話整理成 handoff 文件給下一個 agent；把每天的 Claude Code session 記錄成日誌檔 |
 
 ## 外部來源的 skills
 

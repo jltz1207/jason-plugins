@@ -32,7 +32,7 @@
     {
       "name": "session-tools",
       "source": "./plugins/session-tools",
-      "description": "Compact the current conversation into a handoff document for another agent"
+      "description": "Compact the current conversation into a handoff document, and write daily logs of every Claude Code session"
     }
   ]
 }

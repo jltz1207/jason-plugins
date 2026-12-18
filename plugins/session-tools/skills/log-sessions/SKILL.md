@@ -1,0 +1,64 @@
+---
+name: log-sessions
+description: Write one daily log file per day with sessions (e.g. session-logs/<PC name>/20261212.md) recording what was done in every Claude Code session (CLI, desktop app, all projects), session by session, in a fixed Traditional Chinese template. First run covers the last 7 days including today; later runs fill the gap from the latest log up to today. Today's file is named with an "x" (20261218x.md) and is replaced on the next run. Use when the user runs /log-sessions or asks to log / record / journal their Claude sessions or daily work.
+argument-hint: "[--days N] [--log-dir DIR]"
+---
+
+# /session-tools:log-sessions
+
+Write daily session logs from the transcripts in `~/.claude/projects/*/*.jsonl` into the log folder
+`~/Documents/Jason-storage/session-logs/<PC name>/` (e.g.
+`C:\Users\jthlee\Documents\Jason-storage\session-logs\SKWOPC161\20261217.md`). Each PC only has its own
+transcripts, so each PC writes to its own folder; the PC name comes from `COMPUTERNAME` (hostname elsewhere)
+and is printed by `plan` as `pc`.
+
+## File naming
+
+- `YYYYMMDD.md`: a finished day.
+- `YYYYMMDDx.md`: today. The day is not over, so the next run rewrites it and, once the date is past,
+  replaces it with `YYYYMMDD.md` (the `x` file is deleted).
+
+## Steps
+
+1. Plan which dates to write (Python 3, stdlib only):
+   ```
+   python -I "${CLAUDE_PLUGIN_ROOT}/skills/log-sessions/scripts/collect_sessions.py" plan [--days N] [--log-dir DIR]
+   ```
+   It prints JSON with `dates` (each with its target `file` and `existing` files) and `delete`.
+   - No log yet: the last `--days` days (default 7), today included, e.g. 2026-12-12 → 2026-12-18.
+   - Otherwise: from the latest logged date (finished or `x`) to today, inclusive. Example: latest log
+     `20261201.md` → write 2026-12-01 … 2026-12-18. The latest date is redone because it may have had
+     sessions after it was logged.
+   If the folder does not exist, create it. Tell the user the date range before writing.
+2. For each date, collect that day's activity into the scratchpad:
+   ```
+   python -I "${CLAUDE_PLUGIN_ROOT}/skills/log-sessions/scripts/collect_sessions.py" collect YYYY-MM-DD > <scratchpad>/YYYYMMDD.txt
+   ```
+   Each session shows title, project (cwd), branch, session id, time span, ticket candidates
+   (LOG/IT/SR numbers found in the cwd or messages) and every user prompt with Claude's final reply
+   per turn, clipped to `--max-chars` (default 400). Read it in parts if long; raise `--max-chars`
+   only when a session's outcome is unclear. Subagents are skipped and forked / continued sessions
+   are deduped. A session spanning several days appears on each day with that day's messages only.
+3. Write the file for that date with [reference/log-template.md](reference/log-template.md):
+   - One `##` section per session, in start-time order. Keep every field of the template.
+   - Project name: the last meaningful folder of the cwd (e.g. `jason-plugins`, the ticket folder name).
+   - Ticket: keep only real ticket / SR numbers from the candidates; `-` if none.
+   - 結果: concrete outputs only (commit hash, file path, PR, email sent or drafted, decision).
+   - 未完成／待辦: what the transcript shows as unfinished, unverified or waiting on someone.
+   - A date with no sessions gets **no file**. Skip it.
+   - 狀態 line: `已完成` for past dates; `進行中：…` for today's `x` file.
+4. Delete every file listed in `delete` (old `x` files whose date is now finished, or an outdated
+   `x` / final file for the same date) after the new file is written.
+5. Report: the PC folder, the date range, files written and deleted, days skipped for having no sessions,
+   and per day the session count. Do not paste the
+   logs into chat.
+
+## Rules
+
+- Write in Traditional Chinese (Hong Kong / Taiwan wording); keep technical terms, commands, file names
+  and identifiers in English.
+- Record only what the transcripts show. Never invent outcomes; if a turn has no final reply, write that
+  the session ended unfinished.
+- Redact secrets (passwords, tokens, keys) if any appear in the transcripts.
+- Include the current session in today's `x` file; it will be completed on the next run.
+- Do not edit finished `YYYYMMDD.md` files other than those in the planned range.
