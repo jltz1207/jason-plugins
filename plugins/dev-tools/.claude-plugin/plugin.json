@@ -1,8 +1,8 @@
 {
   "name": "dev-tools",
   "displayName": "Dev Tools",
-  "description": "Write detailed manual test cases after a bug fix or new feature, for testers who do not know the system",
+  "description": "Start a support ticket from a user email (folder, branches, root cause README) and write detailed manual test cases after a fix",
   "author": { "name": "Jason" },
   "license": "MIT",
-  "keywords": ["testing", "test-cases", "uat", "bug-fix"]
+  "keywords": ["ticket", "log", "root-cause", "testing", "test-cases", "uat", "bug-fix"]
 }

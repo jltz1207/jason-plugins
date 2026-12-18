@@ -37,7 +37,7 @@
     {
       "name": "dev-tools",
       "source": "./plugins/dev-tools",
-      "description": "Write detailed manual test cases after a bug fix or new feature, for testers who do not know the system"
+      "description": "Start a support ticket from a user email and write detailed manual test cases after a bug fix or new feature"
     },
     {
       "name": "repo-learning",
