@@ -273,13 +273,25 @@ def collect(a):
     sessions.sort(key=lambda s: s[0])
     parents = {s[1].stem: s[7] for s in sessions}
 
-    def root_of(sid):
-        """Oldest ancestor of sid that also has activity on this day (sid itself if none)."""
+    starts = {s[1].stem: s[0] for s in sessions}
+
+    def top(sid):
+        """Furthest ancestor of sid that also has activity on this day."""
         seen_ids = {sid}
         while parents.get(sid) in parents and parents[sid] not in seen_ids:
             sid = parents[sid]
             seen_ids.add(sid)
         return sid
+
+    # a fork family is anchored on the member that started first that day (an ancestor can be a
+    # short side branch that was used later, so ancestry alone is not the anchor)
+    families = collections.defaultdict(list)
+    for sid in parents:
+        families[top(sid)].append(sid)
+    anchor = {sid: min(m, key=lambda x: starts[x]) for m in families.values() for sid in m}
+
+    def root_of(sid):
+        return anchor[sid]
 
     print(f"# Activity on {day.isoformat()} - {len(sessions)} session(s)\n")
     for start, f, cwd, branch, title, events, tickets, parent, proj in sessions:

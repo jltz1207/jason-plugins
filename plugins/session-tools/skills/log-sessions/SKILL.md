@@ -43,7 +43,8 @@ and is printed by `plan` as `pc`.
    dropped. A session whose only prompts are `log-sessions` runs is skipped. A side chat prints
    `btw of: <main session id>`; another fork prints `forked from: <session id>` (read from the
    transcript's `derived-from` record). When the parent chain reaches a session that also has activity
-   that day, the collector prints `group: <root session id>`. Messages a fork copied from its parent
+   that day, the collector prints `group: <anchor session id>`; the anchor is the family member that
+   started first that day (an ancestor can be a short side branch used later). Messages a fork copied from its parent
    are deduped, so each message is listed once, under the oldest session that has it. Read it in parts if long; raise `--max-chars`
    only when a session's outcome is unclear. Subagents are skipped and forked / continued sessions
    are deduped. A session spanning several days appears on each day with that day's messages only.
