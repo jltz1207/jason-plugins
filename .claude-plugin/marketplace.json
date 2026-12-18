@@ -10,11 +10,6 @@
       "description": "Plan-then-build structured markdown notes for a learning topic"
     },
     {
-      "name": "work-writing",
-      "source": "./plugins/work-writing",
-      "description": "Root-cause report emails and Traditional Chinese release notes for Jason's systems"
-    },
-    {
       "name": "sync",
       "source": "./plugins/sync",
       "description": "Sync Claude Code sessions between WSL and Windows, and desktop app sessions from other accounts into the current one"
@@ -30,19 +25,14 @@
       "description": "Summarise what was done on a given day across every Claude Code session"
     },
     {
-      "name": "sql-tools",
-      "source": "./plugins/sql-tools",
-      "description": "Explain SQL scripts step by step with fake data run on a dev database (temp tables only)"
-    },
-    {
-      "name": "dev-tools",
-      "source": "./plugins/dev-tools",
-      "description": "Start a support ticket from a user email and write detailed manual test cases after a bug fix or new feature"
-    },
-    {
       "name": "repo-learning",
       "source": "./plugins/repo-learning",
       "description": "Learn an unfamiliar repo Socratic-style: outside-in tour, trace one flow end-to-end, and a quiz grounded in the code"
+    },
+    {
+      "name": "skh-work",
+      "source": "./plugins/skh-work",
+      "description": "Start support tickets, write manual test cases, root-cause report emails, Traditional Chinese release notes and explain SQL scripts"
     }
   ]
 }

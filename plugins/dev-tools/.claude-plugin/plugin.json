@@ -1,8 +1,0 @@
-{
-  "name": "dev-tools",
-  "displayName": "Dev Tools",
-  "description": "Start a support ticket from a user email (folder, branches, root cause README) and write detailed manual test cases after a fix",
-  "author": { "name": "Jason" },
-  "license": "MIT",
-  "keywords": ["ticket", "log", "root-cause", "testing", "test-cases", "uat", "bug-fix"]
-}

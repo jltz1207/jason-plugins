@@ -23,7 +23,7 @@ file paths, UI labels and quoted email text as they are.
 
 If the user names a project that is not in this table, ask for its name, repo path and default branch, then add a row
 here **and** in the copy of this skill in the `jason-plugins` marketplace
-(`plugins/dev-tools/skills/init-log/SKILL.md`), and tell the user both files changed (not committed).
+(`plugins/skh-work/skills/init-log/SKILL.md`), and tell the user both files changed (not committed).
 
 ## Rules learned from real use
 
@@ -92,8 +92,8 @@ In the reply (Traditional Chinese, concise):
 - Key `file:line` references.
 - 待確認 items and anything 推論 (not verified).
 - Branch state warnings (checkout not on the asked branch, detached HEAD, uncommitted changes).
-- Suggested next steps the user may want: `/work-writing:email-report`, a fix, `/dev-tools:gen-test`,
-  `/work-writing:release-notes`.
+- Suggested next steps the user may want: `/skh-work:email-report`, a fix, `/skh-work:gen-test`,
+  `/skh-work:release-notes`.
 
 ## README template
 

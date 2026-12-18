@@ -1,8 +1,0 @@
-{
-  "name": "sql-tools",
-  "displayName": "SQL Tools",
-  "description": "Explain SQL scripts step by step with fake data run on a dev database (temp tables only)",
-  "author": { "name": "Jason" },
-  "license": "MIT",
-  "keywords": ["sql", "sql-server", "explain", "datapatch"]
-}
