@@ -10,7 +10,9 @@ plan    : decide which dates to scan. Logs live in session-logs/<PC name>/.
           finished day is complete so the scan starts the day after it.
           Days without sessions get no file.
           Prints JSON: dates, file name per date, and stale "x" files to delete.
-collect : print a digest of every session that has messages on that local date
+collect : print a digest of every session that has messages on that local date;
+          a side chat ("btw: ..." / "Side chat") prints "btw of: <main session id>",
+          another fork prints "forked from: <session id>"
           (all projects under ~/.claude/projects, subagents skipped,
           messages replayed in forked / continued sessions deduped).
 Standard library only.
@@ -125,6 +127,7 @@ def collect(a):
         if dt.date.fromtimestamp(f.stat().st_mtime) < day:
             continue  # untouched since before that day
         events, cwd, branch, title, last_a, tickets = [], None, None, None, None, set()
+        parent = None  # a fork / btw copies its parent's records first, under the parent's id
         try:
             fh = f.open(encoding="utf-8", errors="replace")
         except OSError:
@@ -135,6 +138,8 @@ def collect(a):
                     o = json.loads(line)
                 except ValueError:
                     continue
+                if parent is None and o.get("sessionId"):
+                    parent = o["sessionId"] if o["sessionId"] != f.stem else ""
                 if o.get("type") in ("summary", "custom-title", "ai-title"):
                     title = o.get("customTitle") or o.get("aiTitle") or o.get("summary") or title
                 if o.get("isSidechain") or o.get("type") not in ("user", "assistant"):
@@ -175,12 +180,15 @@ def collect(a):
             continue  # only ran log-sessions itself
         if prompts:
             tickets |= tickets_in(cwd)
-            sessions.append((events[0][1], f, cwd, branch, title, events, tickets))
+            sessions.append((events[0][1], f, cwd, branch, title, events, tickets, parent))
 
     sessions.sort(key=lambda s: s[0])
     print(f"# Activity on {day.isoformat()} - {len(sessions)} session(s)\n")
-    for start, f, cwd, branch, title, events, tickets in sessions:
+    for start, f, cwd, branch, title, events, tickets, parent in sessions:
+        btw = bool(parent) and (title or "").lower().startswith(("btw", "side chat"))
         print(f"## {title or '(untitled)'}")
+        if parent:
+            print(f"- {'btw of' if btw else 'forked from'}: {parent}")
         print(f"- project: {cwd or f.parent.name}  branch: {branch or '-'}")
         print(f"- session: {f.stem}  time: {start:%H:%M}-{events[-1][1]:%H:%M}  "
               f"prompts: {sum(e[0] == 'U' for e in events)}")
