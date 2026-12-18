@@ -5,11 +5,6 @@
   },
   "plugins": [
     {
-      "name": "study-notes",
-      "source": "./plugins/study-notes",
-      "description": "Plan-then-build structured markdown notes for a learning topic"
-    },
-    {
       "name": "sync",
       "source": "./plugins/sync",
       "description": "Sync Claude Code sessions between WSL and Windows, and desktop app sessions from other accounts into the current one"
@@ -18,11 +13,6 @@
       "name": "markdown-tools",
       "source": "./plugins/markdown-tools",
       "description": "Convert Markdown notes into standalone HTML pages with mermaid, callouts and a table of contents"
-    },
-    {
-      "name": "journal",
-      "source": "./plugins/journal",
-      "description": "Summarise what was done on a given day across every Claude Code session"
     },
     {
       "name": "repo-learning",
