@@ -46,8 +46,12 @@ and is printed by `plan` as `pc`.
    are deduped. A session spanning several days appears on each day with that day's messages only.
 3. Write the file for that date with [reference/log-template.md](reference/log-template.md):
    - One `##` section per session, in start-time order. Keep both tables of the template:
-     the 欄位 table (專案, Branch, 時間, Ticket, Session) and the 項目 table (做了什麼, 結果, 未完成／待辦).
+     the info table (專案, Branch, 時間, Ticket, Session) and the work table (做了什麼, 結果, 未完成／待辦).
      Put several items in one cell as `• item<br>• item`; never leave a cell empty.
+   - Table layout, exactly as the template: header row empty (`|  |  |` then `|---|---|`; the VS Code
+     `markdown-table-style` extension hides it), first-column labels in bold (`| **專案** |`), and a
+     `<br/>` line (with a blank line on each side) between the two tables, after the work table, and
+     after the last btw blockquote, so each section ends with `<br/>` before the `---` divider.
    - btw / side chat (`btw of: <id>`): no section of its own. Add it as a `> **btw**` blockquote at the
      **end** of its main session's section (after the 項目 table), in start-time order if there are
      several. If the main session has no section that day, give the btw a normal section instead.
