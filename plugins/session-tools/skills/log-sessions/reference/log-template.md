@@ -1,7 +1,7 @@
 # {YYYY-MM-DD}（星期{X}）
 
 > 狀態：{已完成 | 進行中：今天還沒結束，下次執行 /session-tools:log-sessions 會更新}
-> 產生時間：{YYYY-MM-DD HH:MM}　·　Session 數：{N}{（另有 M 個 btw） | }
+> 產生時間：{YYYY-MM-DD HH:MM}　·　Session 數：{N}{（另有 M 個 btw、K 個 fork） | }
 
 **總結**：{一句話：今天主要做了什麼}
 
@@ -28,6 +28,13 @@
 <br/>
 
 > **btw**　{HH:MM}–{HH:MM}　·　`{btw session id}`
+> - 做了什麼：{…}
+> - 結果：{…}
+> - 未完成／待辦：{…}
+
+<br/>
+
+> **fork**　{HH:MM}–{HH:MM}　·　`{fork session id}`
 > - 做了什麼：{…}
 > - 結果：{…}
 > - 未完成／待辦：{…}

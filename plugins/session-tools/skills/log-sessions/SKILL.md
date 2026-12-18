@@ -41,7 +41,10 @@ and is printed by `plan` as `pc`.
    per turn, clipped to `--max-chars` (default 400). Slash-command prompts appear as
    `/skh:release-notes write notes for the patch`; built-in commands without arguments (`/export`) are
    dropped. A session whose only prompts are `log-sessions` runs is skipped. A side chat prints
-   `btw of: <main session id>`; another fork prints `forked from: <session id>`. Read it in parts if long; raise `--max-chars`
+   `btw of: <main session id>`; another fork prints `forked from: <session id>` (read from the
+   transcript's `derived-from` record). When the parent chain reaches a session that also has activity
+   that day, the collector prints `group: <root session id>`. Messages a fork copied from its parent
+   are deduped, so each message is listed once, under the oldest session that has it. Read it in parts if long; raise `--max-chars`
    only when a session's outcome is unclear. Subagents are skipped and forked / continued sessions
    are deduped. A session spanning several days appears on each day with that day's messages only.
 3. Write the file for that date with [reference/log-template.md](reference/log-template.md):
@@ -56,7 +59,13 @@ and is printed by `plan` as `pc`.
      **end** of its main session's section (after the 項目 table), in start-time order if there are
      several. If the main session has no section that day, give the btw a normal section instead.
      Count btw separately in the header: `Session 數：6（另有 1 個 btw）`.
-   - Other forks (`forked from: <id>`) keep their own section; add `（fork 自 \`<id>\`）` to the Session row.
+   - Fork with `group: <root id>` (e.g. a release note redone from an earlier point, or a desktop
+     session continued under a new id): no section of its own. Add it as a `> **fork**` blockquote at the
+     end of the root session's section, same shape as btw (time, session id, 做了什麼 / 結果 /
+     未完成／待辦). Order btw and fork blockquotes by start time; each blockquote is followed by `<br/>`.
+     Count forks with btw in the header: `Session 數：9（另有 1 個 btw、2 個 fork）`.
+   - A fork whose parent has no activity that day keeps its own section; add `（fork 自 \`<id>\`）` to
+     the Session row.
    - Escape `|` inside table cells as `\|`.
    - Project name: the last meaningful folder of the cwd (e.g. `jason-plugins`, the ticket folder name).
    - Ticket: keep only real ticket / SR numbers from the candidates; `-` if none.
