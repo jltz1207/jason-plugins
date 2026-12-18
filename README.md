@@ -16,6 +16,17 @@ Jason 個人的 Claude Code plugin marketplace，用來在各裝置同步 skills
 | [repo-learning](plugins/repo-learning) | `repo-tour-guide`、`trace-one-flow`、`repo-quiz` | Socratic 方式學習陌生 repo：由外而內導覽、追蹤一條 flow、按 code 出題測驗 |
 | [markdown-tools](plugins/markdown-tools) | `md-to-html` | 把 Markdown 筆記轉成獨立 HTML（mermaid、callout、目錄） |
 | [sync](plugins/sync) | `sync-wsl`、`sync-all-desk-session` | 同步 WSL 與 Windows 的 session，以及把其他帳號的 desktop app session 複製到目前帳號 |
+| [dev-tools](plugins/dev-tools) | `codebase-review` | 審查整個 codebase 的架構、工程健康度與風險 |
+| [session-tools](plugins/session-tools) | `handoff` | 把目前對話整理成 handoff 文件給下一個 agent |
+
+## 外部來源的 skills
+
+以下 skills 不是自己寫的，原樣複製進來：
+
+| Skill | Plugin | 來源 |
+|---|---|---|
+| codebase-review | dev-tools | [hoangnguyen0403/agent-skills-standard](https://github.com/hoangnguyen0403/agent-skills-standard) |
+| handoff | session-tools | [mattpocock/skills](https://github.com/mattpocock/skills)（`skills/productivity/handoff`） |
 
 ## 安裝
 

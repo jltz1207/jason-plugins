@@ -23,6 +23,16 @@
       "name": "skh-work",
       "source": "./plugins/skh-work",
       "description": "Start support tickets, write manual test cases, root-cause report emails, Traditional Chinese release notes and explain SQL scripts"
+    },
+    {
+      "name": "dev-tools",
+      "source": "./plugins/dev-tools",
+      "description": "Review an entire codebase for architecture, engineering health and risk"
+    },
+    {
+      "name": "session-tools",
+      "source": "./plugins/session-tools",
+      "description": "Compact the current conversation into a handoff document for another agent"
     }
   ]
 }

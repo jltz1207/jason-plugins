@@ -1,0 +1,8 @@
+{
+  "name": "session-tools",
+  "displayName": "Session Tools",
+  "description": "Compact the current conversation into a handoff document for another agent",
+  "author": { "name": "Jason" },
+  "license": "MIT",
+  "keywords": ["handoff", "session", "context"]
+}

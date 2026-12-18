@@ -1,0 +1,8 @@
+{
+  "name": "dev-tools",
+  "displayName": "Dev Tools",
+  "description": "Review an entire codebase for architecture, engineering health and risk",
+  "author": { "name": "Jason" },
+  "license": "MIT",
+  "keywords": ["codebase-review", "architecture", "security", "review"]
+}
