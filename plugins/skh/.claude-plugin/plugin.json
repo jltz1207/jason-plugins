@@ -1,6 +1,6 @@
 {
-  "name": "skh-work",
-  "displayName": "SKH Work",
+  "name": "skh",
+  "displayName": "SKH",
   "description": "Work skills: start a support ticket from a user email, write manual test cases, root-cause report emails, Traditional Chinese release notes and step-by-step SQL explanations",
   "author": { "name": "Jason" },
   "license": "MIT",

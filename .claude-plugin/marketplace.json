@@ -20,8 +20,8 @@
       "description": "Learn an unfamiliar repo Socratic-style: outside-in tour, trace one flow end-to-end, and a quiz grounded in the code"
     },
     {
-      "name": "skh-work",
-      "source": "./plugins/skh-work",
+      "name": "skh",
+      "source": "./plugins/skh",
       "description": "Start support tickets, write manual test cases, root-cause report emails, Traditional Chinese release notes and explain SQL scripts"
     },
     {
