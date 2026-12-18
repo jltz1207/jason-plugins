@@ -1,6 +1,6 @@
 ---
 name: log-sessions
-description: Write one daily log file per day with sessions (e.g. session-logs/<PC name>/20261212.md) recording what was done in every Claude Code session (CLI, desktop app, all projects), session by session, in a fixed Traditional Chinese template. First run covers the last 7 days including today; later runs fill the gap after the latest log up to today. Today's file is named with an "x" (20261218x.md) and is replaced on the next run. Use when the user runs /log-sessions or asks to log / record / journal their Claude sessions or daily work.
+description: Write one daily log file per day with sessions (e.g. session-logs/<PC name>/20261212.md) recording what was done in every Claude Code session (CLI, desktop app, all projects), grouped by project (rules in session-logs/projects.json) with one lettered entry per session, in a fixed Traditional Chinese template. First run covers the last 7 days including today; later runs fill the gap after the latest log up to today. Today's file is named with an "x" (20261218x.md) and is replaced on the next run. Use when the user runs /log-sessions or asks to log / record / journal their Claude sessions or daily work.
 argument-hint: "[--days N] [--log-dir DIR]"
 ---
 
@@ -62,7 +62,8 @@ and is printed by `plan` as `pc`.
    5. `其他`: a container itself or a path in `other_exact` / `other_under` (home, `Jason-storage\Logs`,
       `AppData` scratch workspaces), or a ticket root path without a ticket number.
    6. Otherwise the cwd's folder name.
-   Use the collector's project name as is; do not re-derive it from the title.
+   Use the collector's project name as is; do not re-derive it from the title. If `projects.json` is
+   missing, only rules 4–6 apply: tell the user and offer to create it (ticket roots, containers, other).
 3. Write the file for that date with [reference/log-template.md](reference/log-template.md):
    - Group by **project**: one `## N. <project>` section per project, ordered by the start time of its
      first session; `其他` goes last. Under it, one `### a. <session title>` per session in start-time order, lettered a, b, c… and
@@ -94,7 +95,7 @@ and is printed by `plan` as `pc`.
    - 狀態 line: `已完成` for past dates; `進行中：…` for today's `x` file.
 4. Delete every file listed in `delete` (old `x` files whose date is now finished, or an outdated
    `x` / final file for the same date) after the new file is written.
-5. Report: the PC folder, the date range, files written and deleted, days skipped for having no sessions,
+5. Report: the PC folder, the date range, projects per day, files written and deleted, days skipped for having no sessions,
    and per day the session count. Do not paste the logs into chat.
 
 ## Limits
