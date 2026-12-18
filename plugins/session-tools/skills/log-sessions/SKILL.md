@@ -8,7 +8,7 @@ argument-hint: "[--days N] [--log-dir DIR]"
 
 Write daily session logs from the transcripts in `~/.claude/projects/*/*.jsonl` into the log folder
 `~/Documents/Jason-storage/session-logs/<PC name>/` (e.g.
-`C:\Users\jthlee\Documents\Jason-storage\session-logs\SKWOPC161\20261217.md`). Each PC only has its own
+`C:\Users\<user>\Documents\Jason-storage\session-logs\MYPC01\20261217.md`). Each PC only has its own
 transcripts, so each PC writes to its own folder; the PC name comes from `COMPUTERNAME` (hostname elsewhere)
 and is printed by `plan` as `pc`.
 
@@ -36,7 +36,7 @@ and is printed by `plan` as `pc`.
    ```
    python -I "${CLAUDE_PLUGIN_ROOT}/skills/log-sessions/scripts/collect_sessions.py" collect YYYY-MM-DD > <scratchpad>/YYYYMMDD.txt
    ```
-   Each session shows title, project (cwd), branch, session id, time span, ticket candidates
+   Each session shows title, `project: <name>  (rule N)`, cwd, branch, session id, time span, ticket candidates
    (LOG/IT/SR numbers found in the cwd or messages) and every user prompt with Claude's final reply
    per turn, clipped to `--max-chars` (default 400). Slash-command prompts appear as
    `/skh:release-notes write notes for the patch`; built-in commands without arguments (`/export`) are
@@ -47,27 +47,44 @@ and is printed by `plan` as `pc`.
    are deduped, so each message is listed once, under the oldest session that has it. Read it in parts if long; raise `--max-chars`
    only when a session's outcome is unclear. Subagents are skipped and forked / continued sessions
    are deduped. A session spanning several days appears on each day with that day's messages only.
+
+   **Project** comes from the rules in `session-logs/projects.json` (`--projects` to use another file),
+   applied to every cwd the session's messages ran in; the project with most messages wins. First match:
+   1. `overrides`: cwd prefix → name, longest prefix first (fix a wrong mapping here).
+   2. Ticket folder under a `ticket_roots` entry: `Logs\#LOGIT012345_…\sql-request\result` →
+      `#LOGIT012345_ORG SYSTEM_issue`; `Logs\#LOG\IT\067890_…` → `#LOGIT067890_…`.
+   3. Child of a `containers` entry, `depth` levels deep, longest container first:
+      `Projects\my-api\v2_patch\…` →
+      `my-api / v2_patch`; `Projects\video-app\prompt\main` →
+      `video-app`.
+   4. Git repo root (a worktree maps to its main repo): `my-app\.claude\worktrees\add-ci-…` → `my-app`.
+   5. `其他`: a container itself or a path in `other_exact` / `other_under` (home, `Jason-storage\Logs`,
+      `AppData` scratch workspaces), or a ticket root path without a ticket number.
+   6. Otherwise the cwd's folder name.
+   Use the collector's project name as is; do not re-derive it from the title.
 3. Write the file for that date with [reference/log-template.md](reference/log-template.md):
-   - One `##` section per session, in start-time order. Keep both tables of the template:
-     the info table (專案, Branch, 時間, Ticket, Session) and the work table (做了什麼, 結果, 未完成／待辦).
+   - Group by **project**: one `## N. <project>` section per project, ordered by the start time of its
+     first session; `其他` goes last. Under it, one `### <session title>` per session in start-time order.
+     Sections are separated by `---`; sessions inside a project are not.
+   - Each session keeps both tables of the template: the info table (路徑, Branch, 時間, Ticket, Session)
+     and the work table (做了什麼, 結果, 未完成／待辦). 路徑 is the session's cwd.
      Put several items in one cell as `• item<br>• item`; never leave a cell empty.
    - Table layout, exactly as the template: header row empty (`|  |  |` then `|---|---|`; the VS Code
-     `markdown-table-style` extension hides it), first-column labels in bold (`| **專案** |`), and a
+     `markdown-table-style` extension hides it), first-column labels in bold (`| **路徑** |`), and a
      `<br/>` line (with a blank line on each side) between the two tables, after the work table, and
-     after the last btw blockquote, so each section ends with `<br/>` before the `---` divider.
-   - btw / side chat (`btw of: <id>`): no section of its own. Add it as a `> **btw**` blockquote at the
-     **end** of its main session's section (after the 項目 table), in start-time order if there are
-     several. If the main session has no section that day, give the btw a normal section instead.
+     after the last btw / fork blockquote, so each session ends with `<br/>`.
+   - btw / side chat (`btw of: <id>`): no `###` of its own. Add it as a `> **btw**` blockquote at the
+     **end** of its main session (after the work table), in start-time order if there are several.
+     If the main session has no activity that day, give the btw its own `###` instead.
      Count btw separately in the header: `Session 數：6（另有 1 個 btw）`.
    - Fork with `group: <root id>` (e.g. a release note redone from an earlier point, or a desktop
-     session continued under a new id): no section of its own. Add it as a `> **fork**` blockquote at the
-     end of the root session's section, same shape as btw (time, session id, 做了什麼 / 結果 /
+     session continued under a new id): no `###` of its own. Add it as a `> **fork**` blockquote at the
+     end of the root session, same shape as btw (time, session id, 做了什麼 / 結果 /
      未完成／待辦). Order btw and fork blockquotes by start time; each blockquote is followed by `<br/>`.
-     Count forks with btw in the header: `Session 數：9（另有 1 個 btw、2 個 fork）`.
-   - A fork whose parent has no activity that day keeps its own section; add `（fork 自 \`<id>\`）` to
+     Count in the header: `專案數：6　·　Session 數：9（另有 1 個 btw、2 個 fork）`.
+   - A fork whose parent has no activity that day keeps its own `###`; add `（fork 自 \`<id>\`）` to
      the Session row.
    - Escape `|` inside table cells as `\|`.
-   - Project name: the last meaningful folder of the cwd (e.g. `jason-plugins`, the ticket folder name).
    - Ticket: keep only real ticket / SR numbers from the candidates; `-` if none.
    - 結果: concrete outputs only (commit hash, file path, PR, email sent or drafted, decision).
    - 未完成／待辦: what the transcript shows as unfinished, unverified or waiting on someone.

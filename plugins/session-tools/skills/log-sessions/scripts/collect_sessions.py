@@ -18,7 +18,7 @@ collect : print a digest of every session that has messages on that local date;
           messages replayed in forked / continued sessions deduped).
 Standard library only.
 """
-import argparse, datetime as dt, json, os, platform, re, sys
+import argparse, collections, datetime as dt, functools, json, os, platform, re, subprocess, sys
 from pathlib import Path
 
 NAME = re.compile(r"^(\d{8})(x?)\.md$")
@@ -30,7 +30,7 @@ SELF = "log-sessions"  # sessions that only ran this skill are skipped
 
 
 def tickets_in(s):
-    """LOGIT047857, LOG\\IT\\047955, SR0862 ... -> normalised upper-case ids."""
+    """LOGIT012345, LOG\\IT\\067890, SR0001 ... -> normalised upper-case ids."""
     return {re.sub(r"[-_ \\/#]", "", m).upper() for m in TICKET.findall(s or "")}
 
 
@@ -41,6 +41,76 @@ def pc_name():
 
 def default_log_dir():
     return Path.home() / "Documents" / "Jason-storage" / "session-logs" / pc_name()
+
+
+OTHER = "其他"
+
+
+def norm(p):
+    """Normalised, case-folded absolute path for prefix matching."""
+    p = os.path.expanduser(str(p).strip())
+    return os.path.normcase(os.path.normpath(p)).rstrip("\\/")
+
+
+def under(path, root):
+    return path == root or path.startswith(root + os.sep)
+
+
+def load_rules(path):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+@functools.lru_cache(maxsize=None)
+def git_root(cwd):
+    """Main repo root of cwd (a worktree maps back to its main repo), or None."""
+    try:
+        out = subprocess.run(["git", "-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                             capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if out.returncode != 0 or not out.stdout.strip():
+        return None
+    common = Path(out.stdout.strip())
+    return str(common.parent if common.name == ".git" else common)
+
+
+def project_of(cwd, rules):
+    """Map a cwd to (project name, rule). Rules, first match wins:
+    1 override (longest prefix), 2 ticket folder under a ticket root, 3 container child
+    (longest container first), 4 git repo root, 5 other (container / home / scratch), 6 folder name."""
+    if not cwd:
+        return OTHER, 5
+    raw = os.path.normpath(cwd)
+    c = norm(cwd)
+    overrides = sorted(((norm(k), v) for k, v in (rules.get("overrides") or {}).items()),
+                       key=lambda kv: -len(kv[0]))
+    for k, v in overrides:
+        if under(c, k):
+            return v, 1
+    for root in rules.get("ticket_roots") or []:
+        r = norm(root)
+        if under(c, r) and c != r:
+            parts = raw[len(r):].strip("\\/").split(os.sep)
+            for i, seg in enumerate(parts):
+                if re.search(r"\d{3,}", seg):
+                    return "".join(parts[: i + 1]), 2  # "#LOG","IT","067890_x" -> "#LOGIT067890_x"
+            return OTHER, 5
+    for ct in sorted(rules.get("containers") or [], key=lambda x: -len(norm(x["path"]))):
+        r = norm(ct["path"])
+        if under(c, r) and c != r:
+            parts = raw[len(r):].strip("\\/").split(os.sep)
+            return ct.get("prefix", "") + "/".join(parts[: ct.get("depth", 1)]), 3
+    if any(c == norm(x) for x in rules.get("other_exact") or []):
+        return OTHER, 5
+    if any(under(c, norm(x)) for x in rules.get("other_under") or []):
+        return OTHER, 5
+    g = git_root(cwd)
+    if g:
+        return Path(g).name, 4
+    return Path(raw).name or OTHER, 6
 
 
 def plan(a):
@@ -124,6 +194,7 @@ def clip(s, n):
 def collect(a):
     day = dt.date.fromisoformat(a.date)
     sessions, seen = [], set()
+    rules = load_rules(a.projects)
     # oldest transcript first, so history a fork copied is kept under the original session
     for f in sorted(Path(a.root).glob("*/*.jsonl"), key=lambda p: p.stat().st_ctime):
         if dt.date.fromtimestamp(f.stat().st_mtime) < day:
@@ -131,6 +202,7 @@ def collect(a):
         events, cwd, branch, title, last_a, tickets = [], None, None, None, None, set()
         parent = None  # a btw copies its parent's records first, under the parent's id
         fork_of = None  # last "fork" entry of the latest derived-from record
+        cwds = collections.Counter()
         try:
             fh = f.open(encoding="utf-8", errors="replace")
         except OSError:
@@ -162,6 +234,8 @@ def collect(a):
                     continue
                 seen |= keys
                 cwd = o.get("cwd") or cwd
+                if o.get("cwd"):
+                    cwds[o["cwd"]] += 1
                 branch = o.get("gitBranch") or branch
                 if o["type"] == "user":
                     if o.get("isMeta"):
@@ -189,7 +263,12 @@ def collect(a):
             continue  # only ran log-sessions itself
         if prompts:
             tickets |= tickets_in(cwd)
-            sessions.append((events[0][1], f, cwd, branch, title, events, tickets, parent or fork_of))
+            # project = the one most of the session's messages ran in
+            votes = collections.Counter()
+            for w, n in cwds.items():
+                votes[project_of(w, rules)] += n
+            proj = votes.most_common(1)[0][0] if votes else project_of(cwd, rules)
+            sessions.append((events[0][1], f, cwd, branch, title, events, tickets, parent or fork_of, proj))
 
     sessions.sort(key=lambda s: s[0])
     parents = {s[1].stem: s[7] for s in sessions}
@@ -203,7 +282,7 @@ def collect(a):
         return sid
 
     print(f"# Activity on {day.isoformat()} - {len(sessions)} session(s)\n")
-    for start, f, cwd, branch, title, events, tickets, parent in sessions:
+    for start, f, cwd, branch, title, events, tickets, parent, proj in sessions:
         btw = bool(parent) and (title or "").lower().startswith(("btw", "side chat"))
         print(f"## {title or '(untitled)'}")
         if parent:
@@ -211,7 +290,8 @@ def collect(a):
         root = root_of(f.stem)
         if root != f.stem:
             print(f"- group: {root}  (write under that session's section)")
-        print(f"- project: {cwd or f.parent.name}  branch: {branch or '-'}")
+        print(f"- project: {proj[0]}  (rule {proj[1]})")
+        print(f"- cwd: {cwd or f.parent.name}  branch: {branch or '-'}")
         print(f"- session: {f.stem}  time: {start:%H:%M}-{events[-1][1]:%H:%M}  "
               f"prompts: {sum(e[0] == 'U' for e in events)}")
         print(f"- ticket candidates: {', '.join(sorted(tickets)) or '-'}")
@@ -232,6 +312,8 @@ def main():
     c.add_argument("date")
     c.add_argument("--root", default=str(Path.home() / ".claude" / "projects"))
     c.add_argument("--max-chars", type=int, default=400)
+    c.add_argument("--projects", default=str(default_log_dir().parent / "projects.json"),
+                   help="project rules (default: session-logs/projects.json)")
     a = ap.parse_args()
     plan(a) if a.cmd == "plan" else collect(a)
 
