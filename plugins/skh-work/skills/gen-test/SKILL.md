@@ -12,7 +12,7 @@ exact UI labels as they are.
 
 ## Rules learned from real use
 
-In a real report fix, the first answer to "how can I test" was too thin, and the user had to ask again for each missing
+In the HPMS05f fix, the first answer to "how can I test" was too thin, and the user had to ask again for each missing
 piece. Give all of these in the **first** answer:
 
 | The user had to ask | So always |
@@ -137,3 +137,14 @@ Leave out cases that do not apply, and do not pad. For a case that cannot be run
 In the reply give: link to the file, 足夠 / 不足夠, the case overview table, and any side effect or blocker
 (e.g. branch not pushed). Offer to check the data again after the user has prepared it. Do not commit, push, deploy or
 change data.
+
+## Hints for the MsgBox repo (`mbx`)
+
+- Old `.aspx` / `.cs` files are often Big5: read with `iconv -f BIG5-HKSCS -t UTF-8 -c`, otherwise labels are garbled.
+- Menu titles and roles: `wcFramework/Web.sitemap` (`noshow="Y"` = not in the menu, reached from another page).
+- `wcFramework/web.config` can have an XML namespace: select nodes with `local-name()`. The main site database is
+  `SiteSqlServer`.
+- XML reports: menu「報表資訊 → 所有報表」, registered in `COM_RPT` (`rpt_xml` → `rptCode` → `app_report/rptTemplate/`).
+  Parameters, labels and defaults are in the `.config`; a `toDate` parameter gets one day added, so the end date is included.
+  Click the report **name** to run it; 「內容」 opens its settings.
+- `.config` / `.xml` template changes need no rebuild.
