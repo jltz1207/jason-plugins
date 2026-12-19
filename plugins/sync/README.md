@@ -25,7 +25,7 @@
 Desktop Code 分頁的 session 底層也是 Claude Code session，由兩部分組成：
 
 - **Transcript**：`%USERPROFILE%\.claude\projects\…\<id>.jsonl`，CLI 和 desktop 共用同一個位置和格式。
-- **Desktop metadata**：`%LOCALAPPDATA%\Claude-Data\claude_*\claude-code-sessions\<帳號>\<org>\local_<id>.json`，只有 desktop app 使用，側欄靠它顯示。
+- **Desktop metadata**：`%APPDATA%\Claude\claude-code-sessions\<帳號>\<org>\local_<id>.json`（舊版 app：`%LOCALAPPDATA%\Claude-Data\claude_*\claude-code-sessions\…`），只有 desktop app 使用，側欄靠它顯示。
 
 ## 各自同步什麼
 
