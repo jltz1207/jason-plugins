@@ -1,6 +1,6 @@
 ---
 name: mark-notes
-description: Add what was learned in the current conversation (or a given text / file) to Jason's notes vault (jason-notes, ~/Documents/Jason-storage/notes), after interviewing the user to confirm what to add and exactly where — extend an existing note's section or create a new note in the right topic folder. Follows the vault's own CLAUDE.md rules, runs demos so output is measured, updates the folder README index, never commits. Use when the user runs /mark-notes, or says "加到筆記", "記到 notes", "把這個寫進 notes", "add this to my notes", "save this to the notes vault".
+description: Add what was learned in the current conversation (or a given text / file) to Jason's notes vault (jason-notes, ~/Documents/Jason-storage/notes), after interviewing the user to confirm what to add and exactly where — extend an existing note's section or create a new note in the right topic folder. Follows the vault's own CLAUDE.md rules, runs demos so output is measured, updates the folder README index, then commits only the files it changed (never pushes). Use when the user runs /mark-notes, or says "加到筆記", "記到 notes", "把這個寫進 notes", "add this to my notes", "save this to the notes vault".
 argument-hint: "[topic text | pasted snippet | file path]"
 ---
 
@@ -81,5 +81,6 @@ Follow the vault `CLAUDE.md` exactly. The points most often missed:
 ## Step 8 — Check and report
 
 - Check every relative link you added resolves, and that `Section` references point at the right heading.
-- `git status --short` in the vault. **Do not commit or push.**
+- Commit, every run, in the vault: `git add` **only the files this run created or changed** (never `git add -A`: other sessions may have uncommitted work there), then `git commit -m "notes: <what was added>"` in English, with no `Co-Authored-By` line. The user asked for this, so it overrides the vault rule "不要自動 commit" for this skill only. **Do not push.**
+- If a file you changed already had uncommitted edits before this run, do not commit it; say so in the report.
 - Report in Traditional Chinese: which file(s) changed and where (file + section), what was added in one line each, what was measured (with the version) and what is only 推論, and anything you skipped and why.
