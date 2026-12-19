@@ -1,0 +1,8 @@
+{
+  "name": "notes",
+  "displayName": "Notes",
+  "description": "Turn audio recordings and videos into structured Obsidian study notes via faster-whisper transcripts, slide keyframes and mermaid diagrams",
+  "author": { "name": "Jason" },
+  "license": "MIT",
+  "keywords": ["notes", "obsidian", "transcribe", "whisper", "audio", "video"]
+}

@@ -33,6 +33,11 @@
       "name": "session-tools",
       "source": "./plugins/session-tools",
       "description": "Compact the current conversation into a handoff document, and write daily logs of every Claude Code session"
+    },
+    {
+      "name": "notes",
+      "source": "./plugins/notes",
+      "description": "Turn audio recordings and videos into structured Obsidian study notes via faster-whisper transcripts, slide keyframes and mermaid diagrams"
     }
   ]
 }
