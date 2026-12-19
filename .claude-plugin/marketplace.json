@@ -37,7 +37,7 @@
     {
       "name": "notes",
       "source": "./plugins/notes",
-      "description": "Turn audio recordings and videos into structured Obsidian study notes via faster-whisper transcripts, slide keyframes and mermaid diagrams"
+      "description": "Turn audio recordings and videos into structured Obsidian study notes, and add what was learned in a conversation to the notes vault after confirming the exact location"
     }
   ]
 }
