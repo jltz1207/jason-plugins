@@ -11,7 +11,7 @@ Make sessions created under other Claude accounts (same Windows user, same compu
 ## How it works
 
 - Transcripts: `%USERPROFILE%\.claude\projects\<dir>\<cliSessionId>.jsonl`, already shared by every account on this Windows user. Not touched.
-- Sidebar metadata: `%LOCALAPPDATA%\Claude-Data\claude_*\claude-code-sessions\<accountUuid>\<orgUuid>\local_<id>.json`, one folder per account.
+- Sidebar metadata: `%APPDATA%\Claude\claude-code-sessions\<accountUuid>\<orgUuid>\local_<id>.json`, one folder per account (older app builds: `%LOCALAPPDATA%\Claude-Data\claude_*\claude-code-sessions\...`; the script checks both).
 - The script copies the other accounts' `local_*.json` into the current account's folder. The current account comes from `CLAUDE_CODE_ACCOUNT_UUID` / `CLAUDE_CODE_ORGANIZATION_UUID` (set inside the desktop app), else `config.json`.
 
 ## Script
