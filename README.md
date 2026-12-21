@@ -14,6 +14,7 @@ Jason 個人的 Claude Code plugin marketplace，用來在各裝置同步 skills
 |---|---|---|
 | [skh](plugins/skh) | `init-log`、`gen-test`、`email-report`、`release-notes`、`explain-sql`、`format-csv` | 工作用：由 email 開 log ticket、寫測試案例、root-cause 報告 email、繁中 release notes、用假資料逐步解釋 SQL、CSV 合併成格式化 Excel |
 | [repo-learning](plugins/repo-learning) | `repo-tour-guide`、`trace-one-flow`、`repo-quiz`、`craft-highlevel` | Socratic 方式學習陌生 repo：由外而內導覽、追蹤一條 flow、按 code 出題測驗；產生每個 flow 一個檔案的流程圖文件 |
+| [notes](plugins/notes) | `audio-to-notes`、`video-to-notes`、`mark-notes` | 把錄音、影片轉成帶時間戳逐字稿的 Obsidian 學習筆記（影片另含投影片截圖與 mermaid 圖）；訪談確認位置後，把對話中學到的內容寫進 notes vault |
 | [markdown-tools](plugins/markdown-tools) | `md-to-html` | 把 Markdown 筆記轉成獨立 HTML（mermaid、callout、目錄） |
 | [sync](plugins/sync) | `sync-wsl`、`sync-all-desk-session` | 同步 WSL 與 Windows 的 session，以及把其他帳號的 desktop app session 複製到目前帳號 |
 | [dev-tools](plugins/dev-tools) | `codebase-review` | 審查整個 codebase 的架構、工程健康度與風險 |

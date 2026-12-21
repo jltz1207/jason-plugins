@@ -1,0 +1,8 @@
+{
+  "name": "notes",
+  "displayName": "Notes",
+  "description": "Turn audio recordings and videos into structured Obsidian study notes, and add what was learned in a conversation to the notes vault after confirming the exact location",
+  "author": { "name": "Jason" },
+  "license": "MIT",
+  "keywords": ["notes", "obsidian", "transcribe", "whisper", "audio", "video"]
+}

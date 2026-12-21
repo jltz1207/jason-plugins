@@ -3,7 +3,8 @@
 into the current account's sidebar.
 
 The desktop app keeps per-account sidebar metadata under
-  %LOCALAPPDATA%\\Claude-Data\\claude_*\\claude-code-sessions\\<account>\\<org>\\local_<id>.json
+  %APPDATA%\\Claude\\claude-code-sessions\\<account>\\<org>\\local_<id>.json
+(older builds: %LOCALAPPDATA%\\Claude-Data\\claude_*\\claude-code-sessions\\...)
 while the transcripts live in %USERPROFILE%\\.claude\\projects\\<dir>\\<cliSessionId>.jsonl,
 which every account on the same Windows user already shares. Copying the
 local_*.json files into the current <account>\\<org> folder makes those
@@ -33,8 +34,19 @@ UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 # ---------- locating folders ----------
 
 def default_sessions_roots():
-    base = Path(os.environ.get("LOCALAPPDATA", "")) / "Claude-Data"
-    return sorted(p for p in base.glob("claude_*/claude-code-sessions") if p.is_dir())
+    """Known layouts, newest first:
+      %APPDATA%\\Claude\\claude-code-sessions                      (current)
+      %LOCALAPPDATA%\\Claude-Data\\claude_*\\claude-code-sessions  (older)
+    Only roots that actually hold an <account>/<org> folder count.
+    """
+    candidates = []
+    appdata = os.environ.get("APPDATA")
+    if appdata:
+        candidates.append(Path(appdata) / "Claude" / "claude-code-sessions")
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        candidates += sorted((Path(local) / "Claude-Data").glob("claude_*/claude-code-sessions"))
+    return [p for p in candidates if p.is_dir() and any(account_folders(p))]
 
 
 def read_config_ids(sessions_root):
@@ -191,7 +203,8 @@ def main():
 
     roots = [args.sessions_root] if args.sessions_root else default_sessions_roots()
     if not roots:
-        print("No Claude-Data\\claude_*\\claude-code-sessions folder found.")
+        print("No claude-code-sessions folder found (looked in %APPDATA%\\Claude and "
+              "%LOCALAPPDATA%\\Claude-Data\\claude_*). Pass --sessions-root.")
         return 1
     if len(roots) > 1:
         print("Several sessions roots found; pass --sessions-root:")
