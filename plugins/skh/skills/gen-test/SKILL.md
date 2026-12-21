@@ -12,7 +12,7 @@ exact UI labels as they are.
 
 ## Rules learned from real use
 
-In the HPMS05f fix, the first answer to "how can I test" was too thin, and the user had to ask again for each missing
+In earlier fixes the first answer to "how can I test" was too thin, and the user had to ask again for each missing
 piece. Give all of these in the **first** answer:
 
 | The user had to ask | So always |
@@ -22,6 +22,8 @@ piece. Give all of these in the **first** answer:
 | "如何下載報表" | Never write only "export the report". Give menu path, search text, which link to click (and which not), every parameter, the download button. |
 | "我用系統改" (chose the UI over SQL) | Create test data through the UI by default. Offer SQL only as an alternative, shown first and never run without a yes. |
 | "treat the user know nothing about the system / the bugs" | Explain the bug in plain words, define each domain term and column on first use, assume no knowledge of menus, branches or tables. |
+| "mention which test case (e.g. staff id) to use and why" | In the overview table, name the exact test data of every case and the reason it was chosen (format in step 5). |
+| "I have to check out to the checkpoint that hasn't fixed the issue yet" | Say whether seeing the bug on the old version is needed or optional. Give the old commit, and separate test data for it when the old version changes the data. |
 
 ## 1. Understand the change
 
@@ -76,13 +78,38 @@ repo unless asked). Do not overwrite an existing one without reading it first. U
    onto the test site, account or role needed, how to tell that the new version is live.
    Never write a password in the document; say where to get it.
 3. **測試資料**: result of the data check, records to use, and how to create missing data click by click.
-4. **測試案例總覽**: table of ID, purpose, type, priority.
+4. **測試案例總覽**: one row per case, with the test data to use and why, in the format below.
 5. **測試案例**: one section per case, in the format below.
 6. **還原**: how to put the test data back.
 7. **疑難排解**: symptom → likely cause → what to do. Include "cannot see the menu / button", "result is still the old
    one" and "result is neither the old nor the new one".
 8. **未測試 / 限制**: what is not covered and why.
 9. **給開發人員**: files, commits, SQL used. Keep technical detail here, away from the steps.
+
+### Format of the overview table
+
+The staff ids below are made up; never copy real ones into this skill.
+
+```markdown
+| ID | 測試內容 | 類型 | 優先 | 測試資料 | 為甚麼用這項資料 | 修正前 | 修正後 |
+|---|---|---|---|---|---|---|---|
+| TC-01 | 侍產假附件太大，連續失敗 2 次 | Bug 重現 | 高 | 員工 900001 | 侍產假結餘是 0，沒有待審批或日後的假期，與用戶出事前相同 | -1，再到 -2 | 0 |
+| TC-01（舊版本，可選） | 重現 bug | Bug 重現 | 低 | 員工 900002 | 舊版本會真的把結餘扣成負數，要用另一人，以免影響 900001 | -1，再到 -2 | - |
+| TC-04 | 產假 98 日失敗 | Bug 重現 | 高 | 員工 900003 | 產假只限女性；這位在 DEV 申請過產假，而且結餘是 0 | -98 | 0 |
+| TC-05 | 失敗後改用正確附件，成功提交 | 正常 | 高 | 員工 900001 | 必須是剛失敗過的同一人，才能證明失敗後仍可申請 | 無法提交 | 成功，+1 |
+| TC-07 | 審批人拒絕 | Regression | 中 | 員工 900001 申請，900004 拒絕 | 900004 是 900001 的第一層審批人 | 0 | 0 |
+```
+
+- **測試資料**: the exact key the tester types or looks for: staff id, record id, report code, year, centre, file name.
+  Use whatever fits the system. Never "any staff" or "a suitable record". Name every record or account a case needs.
+- **為甚麼用這項資料**: the checked fact that makes it fit this case (balance is 0, no overlapping record, is the approver,
+  same record as TC-05). Take it from the data check in step 3; mark it 「未查證」 if it was not checked.
+- **修正前 / 修正後**: the short result of each version. Use the same value in both when nothing should change
+  (regression). For a new feature, replace the two columns with one 「預期結果」 column.
+- When running the old version changes the data, give that run its own row and its own test data, and say not to reuse it
+  on the new version.
+- Below the table, state: the order to run the cases and which ones depend on an earlier case, and backup test data for
+  each kind of record (checked the same way).
 
 ### Format of a case
 
@@ -132,6 +159,7 @@ Leave out cases that do not apply, and do not pad. For a case that cannot be run
 - Every expected number is calculated or comes from a query, and shows how it was calculated.
 - Each changed field has at least one case where old and new results differ.
 - Labels match the source exactly.
+- Every row of the overview names its test data and the reason, and they agree with the 前置條件 of that case.
 - The environment in the document is the one whose data was checked.
 
 In the reply give: link to the file, 足夠 / 不足夠, the case overview table, and any side effect or blocker
