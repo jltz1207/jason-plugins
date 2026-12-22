@@ -12,7 +12,7 @@
 
 | Skill | 用法 | 說明 |
 |---|---|---|
-| init-log | `/skh:init-log <email 路徑> [project branch ...]` | 由用戶 email 開 ticket：在 `Jason-storage\Logs` 建資料夾並複製 email，詢問 project 與 branch，不切換 branch 讀 code 找 root cause，按固定範本寫 `README.md` |
+| init-log | `/skh:init-log <email 路徑> [project branch ...]` | 由用戶 email 開 ticket：在 `Jason-storage\Logs` 建資料夾並複製 email，把 session 改名為 `#LOGIT<number> - <名稱>`，詢問 project 與 branch，不切換 branch 讀 code 找 root cause，按固定範本寫 `README.md` |
 | gen-test | `/skh:gen-test [ticket 資料夾、branch 或 commit] [重點]` | 產生 `test-cases.md`：給完全不認識系統的人看的逐步測試案例，包括測試資料是否足夠（唯讀 SQL）、每個案例用哪項測試資料和原因、修正前後的預期結果、還原和疑難排解 |
 | email-report | `/skh:email-report [recipient] [extra instructions]` | Short, one-paragraph English root-cause report email ("Dear Cody, After checking, I have found the cause. ...") |
 | release-notes | `/skh:release-notes [change, SR / LOG no., background]` | One Traditional Chinese release-note line per change, e.g. `新增PE underspending 報表欄位 (SR0827)` |

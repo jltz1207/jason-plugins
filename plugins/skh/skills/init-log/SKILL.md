@@ -1,6 +1,6 @@
 ---
 name: init-log
-description: Start work on a new support ticket (LOG/IT) from a saved user email. Create the ticket folder under Jason-storage\Logs, copy the email (and its .files folder) in, ask which project(s) and branch(es) are involved, read the email and the code on those branches without switching them, find the root cause, and write README.md in a fixed template. Use when the user runs /init-log, or gives an email path and asks to open / init / start a new log ticket or check the issue a user reported.
+description: Start work on a new support ticket (LOG/IT) from a saved user email. Create the ticket folder under Jason-storage\Logs, copy the email (and its .files folder) in, rename the Claude session to "#LOGIT<number> - <name>", ask which project(s) and branch(es) are involved, read the email and the code on those branches without switching them, find the root cause, and write README.md in a fixed template. Use when the user runs /init-log, or gives an email path and asks to open / init / start a new log ticket or check the issue a user reported.
 argument-hint: "<email file path> [project branch ...]"
 ---
 
@@ -51,6 +51,28 @@ here **and** in the copy of this skill in the `jason-plugins` marketplace
   files in it; tell the user.
 - **Copy** (not move) the email file into the folder; for `.htm` also copy its `.files` folder. Keep file names.
 
+#### Rename the session
+
+Right after the copy, before asking about projects, rename the current Claude session to `#LOGIT<number> - <name>`,
+based on the email name (file name or subject):
+
+- LOG number: `#LOGIT<number>`. Keep the `#`, drop the `/`.
+- Name: a short form of the subject: system + what the issue is, in a few words. Drop `RE:` / `FW:` / `Ticket`,
+  `assigned to you` and the ticket system's category (`Application - Enquiry -`). Keep the subject's own language and
+  terms; do not add facts that are not in it.
+- No LOG number: use the name alone; do not make up a number.
+- If the title already starts with this LOG number, leave it: the user may have named it.
+
+| Email name | Session title |
+|---|---|
+| `RE Ticket #LOGIT047851 Application - Enquiry - SAMS - 無法執行transfer SAMS 功能 assigned to you` | `#LOGIT047851 - SAMS transfer 功能 issue` |
+| `#LOGIT047857_SKHWC HRMIS_AL結餘問題` | `#LOGIT047857 - HRMIS AL結餘問題` |
+| `#LOGIT047549_SKHWC HRMIS_Enquiry on ORSO` | `#LOGIT047549 - SKHWC HRMIS ORSO enquiry` |
+
+How: in the desktop app, call `mcp__ccd_session_mgmt__set_session_title` with `session_id: "self"` and the title (load it
+with ToolSearch if it is deferred). If the tool is not available (e.g. the CLI), give the user the line to run:
+`/rename <title>`. If the rename fails or is declined, say so and continue; do not retry.
+
 ### 2. Ask the project(s) and branch(es)
 
 Read the email first, so the question can suggest an answer (e.g. a subject with `HRMIS` and an ESS screenshot →
@@ -87,7 +109,7 @@ bullets, no long paragraphs.
 
 In the reply (Traditional Chinese, concise):
 
-- Folder created and files copied (full path).
+- Folder created and files copied (full path), and the new session title (or the `/rename` line if it was not renamed).
 - Root cause in 2-3 sentences, with the deciding values.
 - Key `file:line` references.
 - 待確認 items and anything 推論 (not verified).
