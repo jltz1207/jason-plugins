@@ -17,7 +17,7 @@
     {
       "name": "repo-learning",
       "source": "./plugins/repo-learning",
-      "description": "Learn an unfamiliar repo Socratic-style: outside-in tour, trace one flow end-to-end, a quiz grounded in the code, and generated high-level flow docs"
+      "description": "Learn an unfamiliar repo Socratic-style: outside-in tour, trace one flow end-to-end, a quiz grounded in the code, and generated high-level flow and component docs"
     },
     {
       "name": "skh",
