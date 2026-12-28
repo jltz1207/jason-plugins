@@ -30,12 +30,14 @@ After checking, I have found the cause.
 
 <Figure captions, only if figures are used>
 
+Thanks.
+
 Regards,
-Jason
+Jason Lee
 ```
 
 - Opening line is always exactly: `After checking, I have found the cause.`
-- Closing is always `Regards,` then `Jason`.
+- Closing is always `Thanks.`, a blank line, `Regards,`, then `Jason Lee`.
 - Do **not** add a fix / next-step / apology sentence unless the user asks for it. If asked, add one short sentence at the end of the paragraph.
 - No subject line unless the user asks for one.
 
@@ -56,7 +58,7 @@ Jason
 
 - Add figure references only when they help, or when the user asks / provides figures. The user supplies the actual images.
 - In the body, put `(Fig. 1)`, `(Fig. 2)` right after the statement the figure supports.
-- Before `Regards,`, list one caption per figure: `Fig. N: <what it shows>`. Add `(Problem: <short point>)` when the figure shows the defect.
+- Before `Thanks.`, list one caption per figure: `Fig. N: <what it shows>`. Add `(Problem: <short point>)` when the figure shows the defect.
 - Number figures in the order they are first referenced.
 
 ## Examples
@@ -74,8 +76,10 @@ Fig. 1: Basic salary record in HRM_STAFF_SALARY_PACKAGE
 
 Fig. 2: Current basic salary subquery in the Bank Payment Report (Problem: no cycle filter)
 
+Thanks.
+
 Regards,
-Jason
+Jason Lee
 ```
 
 Example 2 (no figures):
@@ -87,8 +91,10 @@ After checking, I have found the cause.
 
 The applicant (staff no. 009743) was moved to rank 100000171 effective 2026-09-01 (input on 2026-09-15). The applicant is full-time, but the only Annual Leave setting of this rank in HRM_LR_LEAVE_RANK (LR_SEQ_NUM 1041956) is for part-time staff only. As a result, the system cannot find a leave policy for the applicant, and the approval fails with the "NullReferenceException".
 
+Thanks.
+
 Regards,
-Jason
+Jason Lee
 ```
 
 Example 3 (system logic is wrong, no figures; made-up staff no., never copy real ones into this skill):
@@ -100,6 +106,8 @@ After checking, I have found the cause.
 
 The applicant (staff no. 900001) has a paternity leave balance of -4 days, because the system wrongly deducts the applied days each time an application fails, although those days were never granted. The first failed application on 2026-11-26 changed the balance from 0 to -1, so every later application also failed with "假期結餘不足!" (Leave balance is not enough) and deducted 1 more day, reaching -4 on 2026-12-10. Maternity leave has the same issue.
 
+Thanks.
+
 Regards,
-Jason
+Jason Lee
 ```
