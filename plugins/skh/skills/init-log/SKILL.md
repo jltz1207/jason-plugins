@@ -20,6 +20,7 @@ file paths, UI labels and quoted email text as they are.
 | HRAPI | `C:\Users\jthlee\Documents\Jason-codespace\work\MVC-HR\HR.API` | ask |
 | HECAN | `C:\Users\jthlee\Documents\Jason-codespace\work\HecanPortal` | ask |
 | SAMS | `C:\Users\jthlee\Documents\Jason-codespace\work\ProjectTemplate` | ask |
+| TSMS | `C:\Users\jthlee\Documents\Jason-codespace\work\MVC-TSMS` | `master` |
 
 If the user names a project that is not in this table, ask for its name, repo path and default branch, then add a row
 here **and** in the copy of this skill in the `jason-plugins` marketplace
