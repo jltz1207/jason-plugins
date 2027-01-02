@@ -1,8 +1,8 @@
 {
   "name": "notes",
   "displayName": "Notes",
-  "description": "Turn audio recordings and videos into structured Obsidian study notes, and add what was learned in a conversation to the notes vault after confirming the exact location",
+  "description": "Turn audio recordings and videos into structured Obsidian study notes, add what was learned in a conversation to the notes vault after confirming the exact location, and quiz the user weekly on the vault with spaced recall questions",
   "author": { "name": "Jason" },
   "license": "MIT",
-  "keywords": ["notes", "obsidian", "transcribe", "whisper", "audio", "video"]
+  "keywords": ["notes", "obsidian", "transcribe", "whisper", "audio", "video", "spaced-repetition"]
 }
