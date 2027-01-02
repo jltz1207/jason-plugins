@@ -3,7 +3,7 @@
 All state lives in <vault>/_review/:
   config.json      topics, excluded files, issue size
   questions.json   every question, its schedule and the dates it was read
-  issues/*         one generated issue per date, as .md and .html
+  weekly/*         one generated issue per week, named by date, as .md and .html
   months/*         generated progress pages, one per calendar month plus README.md
 
 Standard library only. Usage: python recall.py --vault <vault> <command>
@@ -322,7 +322,7 @@ def cmd_publish(bank, args):
     if not selected:
         fail("nothing is due; add questions first")
     day = args.date.isoformat()
-    issue = bank.root / "issues" / f"{day}.md"
+    issue = bank.root / "weekly" / f"{day}.md"
     if any(read_since(bank.by_id[i], day) for i in bank.data["issues"].get(day, [])):
         fail(f"issue {day} already has questions marked as read")
     # Keep questions of one folder adjacent so confusable concepts meet each other.

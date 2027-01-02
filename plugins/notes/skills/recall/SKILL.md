@@ -78,7 +78,7 @@ python "${CLAUDE_SKILL_DIR}/scripts/recall.py" --vault <vault> add <file.json>
 python "${CLAUDE_SKILL_DIR}/scripts/recall.py" --vault <vault> publish
 ```
 
-This writes `_review/issues/<date>.md` and a standalone `<date>.html` (answer boxes, a read button per question), both with the answers folded. Questions left unread in an older issue are carried over automatically. In `publish` mode stop here: report the issue path and the number of new and review questions, **without** printing any answer.
+This writes `_review/weekly/<date>.md` and a standalone `<date>.html` (answer boxes, a read button per question), both with the answers folded. Questions left unread in an older issue are carried over automatically. In `publish` mode stop here: report the issue path and the number of new and review questions, **without** printing any answer.
 
 ## Step 4 — Open the issue
 
