@@ -16,7 +16,7 @@
 | video-to-notes | `/notes:video-to-notes <video-or-folder> [-o OUT_DIR] [--lang yue\|zh\|en] [--no-slides] [--stage audio\|slides\|transcript\|note]` | 影片 → 抽音訊、逐字稿、投影片 keyframe → 內嵌圖片與 mermaid 圖的筆記 |
 
 | mark-notes | `/notes:mark-notes [主題文字 \| 貼上的片段 \| 檔案路徑]` | 把內容加進 notes vault（`~/Documents/Jason-storage/notes`）：先訪談確認要加什麼、加在哪個檔案的哪一節或新建哪個檔，依 vault 的 `CLAUDE.md` 寫入、實跑 demo、更新 README index，最後只 commit 這次改動的檔案（不 push） |
-| recall | `/notes:recall [publish \| stats \| topics]` | 每期約 20 題開放題，只考基本概念（X 是什麼、X 和 Y 的差別），細節留在筆記裡查；寫到 vault 的 `_review/weekly/<日期>.md` 和 `.html`（答案摺疊；HTML 有作答框）；每期 14 題新題、6 題複習，另加上次不熟的（最多 10 題）；每題按「想得起來」（30、90、180 天後再出現）或「先看了答案」（7 天後再出現），沒按的下期先出；出刊前先和最新的筆記對照，未核對的題目不出；`_review/topics.md` 勾選要出題的主題；`_review/months/` 按筆記的 `created` 月份列出題目和進度，每月最多 15 題 |
+| recall | `/notes:recall [publish \| all \| stats \| topics]` | 每期約 20 題開放題，只考基本概念（X 是什麼、X 和 Y 的差別），細節留在筆記裡查；寫到 vault 的 `_review/weekly/<日期>.md` 和 `.html`（答案摺疊；HTML 有作答框）；每期 14 題新題、6 題複習，另加上次不熟的（最多 10 題）；每題按「想得起來」（30、90、180 天後再出現）或「先看了答案」（7 天後再出現），沒按的下期先出；每次執行都更新 `_review/all/all-question-<日期>.md` 和 `.html`，把全部題目分成新題、複習、已完成，在網頁按按鈕同樣會記錄；出刊前先和最新的筆記對照，未核對的題目不出；`_review/topics.md` 勾選要出題的主題；`_review/months/` 按筆記的 `created` 月份列出題目和進度，每月最多 15 題 |
 
 - audio-to-notes、video-to-notes 需要 `ffmpeg` 與 Python 套件 `faster-whisper`（細節見各 skill 的 `references/pipeline.md`）。
 - mark-notes 沒給參數時，會從目前對話列出候選主題讓你選。

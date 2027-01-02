@@ -1,7 +1,7 @@
 ---
 name: recall
 description: Help Jason remember the notes vault (~/Documents/Jason-storage/notes) with a weekly recall issue — about 20 open questions, mostly new ones, drawn from chosen topics, answered from memory in a local web page, where two buttons per question record whether it was recalled or needed the answer, and schedule it again. Use when the user runs /notes:recall, or says "溫習筆記", "複習筆記", "考我筆記", "出這週的週刊", "quiz me on my notes", "weekly recall". Not for quizzing on a code repo (repo-quiz) or for writing notes (mark-notes).
-argument-hint: "[publish | stats | topics]"
+argument-hint: "[publish | all | stats | topics]"
 ---
 
 # /recall
@@ -12,8 +12,9 @@ Talk to the user in Traditional Chinese; keep technical terms in English.
 
 | `$ARGUMENTS` | Do |
 |---|---|
-| empty | Steps 1–4: publish an issue if none is waiting, then open it |
+| empty | Steps 1–4: publish an issue if none is waiting, refresh the page with every question, then open the issue |
 | `publish` | Steps 1–3 only. Ask nothing: this is what an unattended scheduled run uses |
+| `all` | Run `all`, then `serve --all` (Step 4) to open the page with every question |
 | `stats` | Run `stats` and explain it in a few lines |
 | `topics` | Show `_review/topics.md`, point out what is under 「未決定」, ask what to change, edit the ticks, then run `months` |
 
@@ -108,7 +109,21 @@ An issue has three parts. The sizes are in `config.json`:
 
 Questions left open in an older issue keep their part and come first.
 
+`publish` also replaces the page with every question, `_review/all/all-question-<date>.md` and `.html`: one pair, always the newest. It sorts all questions in use by topic into three classes:
+
+- 新題 `new`: never done.
+- 複習 `review`: due (within 2 days), or the answer was needed last time.
+- 已完成 `done`: done and not due yet, or graduated.
+
+Questions of unticked topics and retired ones are left out. Blocked ones are marked 待核對 and have no buttons.
+
 ## Step 4 — Open the issue
+
+When this run did not publish, refresh the page with every question first, so that every call of the skill updates it:
+
+```bash
+python "${CLAUDE_SKILL_DIR}/scripts/recall.py" --vault <vault> all
+```
 
 Run this in the background, because it keeps serving until it is stopped:
 
@@ -116,7 +131,7 @@ Run this in the background, because it keeps serving until it is stopped:
 python "${CLAUDE_SKILL_DIR}/scripts/recall.py" --vault <vault> serve
 ```
 
-It opens the latest issue at `http://127.0.0.1:8765/`. Tell the user the address, and that double-clicking `_review/open.cmd` does the same without Claude. When the `.html` file is opened directly, the buttons do not work and typed answers stay in that browser.
+It opens the latest issue at `http://127.0.0.1:8765/`; the page with every question is at `/all`, drawn from the current state, and the two link to each other. `serve --all` opens that one. Tell the user both addresses, and that double-clicking `_review/open.cmd` does the same without Claude. When the `.html` file is opened directly, the buttons do not work and typed answers stay in that browser.
 
 How the record works:
 
@@ -124,6 +139,7 @@ How the record works:
 - What the user types is saved by itself to `_review/answers.json`, by question id and issue date. It never counts as a result. When the question returns, the box starts empty and the previous answer is shown inside the folded answer. Never edit this file; read it only when the user asks about their answers.
 - `peeked`: returns after 7 days (`relearn_days`), until it is recalled.
 - `recalled` 1, 2, 3 times in a row: returns after 30, 90, 180 days (`review_days`). The fourth time graduates it. A `peeked` in between starts the row again.
+- On the page with every question the same record is used, once per question per day, so a question done there is not asked again as new and also counts for the current issue. One rule differs: 「想得起來」 on a question that is not due yet is not counted, because recalling it early proves little and would stretch the interval. 「先看了答案」 always counts.
 - Neither button: the user had no time. The question returns in the next issue.
 - Dates are derived from `history` on every run, so a changed interval also applies to old questions. An entry without `result` comes from an older version and counts as recalled.
 - Never click for the user.

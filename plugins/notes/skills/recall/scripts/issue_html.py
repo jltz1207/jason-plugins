@@ -1,4 +1,4 @@
-"""Render one recall issue as a standalone HTML page.
+"""Render recall questions as a standalone HTML page: the page frame, one question, and the weekly issue.
 
 Saving answers and the result buttons need `recall.py serve`; opened as a file the page
 keeps answers in that browser only.
@@ -17,7 +17,7 @@ PAGE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>回想週刊 __DAY__</title>
+<title>__TITLE__</title>
 <style>
 :root { color-scheme: light dark; --bg:#f7f7f5; --card:#fff; --text:#22252a; --muted:#646b75; --line:#dcdfe3; --accent:#1f6f5c; --code:#eef0f2; }
 @media (prefers-color-scheme: dark) { :root { --bg:#17191c; --card:#202327; --text:#e6e8ea; --muted:#a0a7b0; --line:#363b41; --accent:#6cc7ae; --code:#2b2f35; } }
@@ -28,8 +28,9 @@ h1 { font-size:1.6rem; margin:0 0 4px; }
 .intro, .meta, .source { color:var(--muted); font-size:.9rem; }
 article { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px; margin:20px 0; }
 h2 { font-size:1.2rem; margin:36px 0 0; }
-h2 span, h3 span { color:var(--muted); font-weight:normal; font-size:.9rem; }
-h3 { font-size:1rem; margin:0 0 8px; color:var(--accent); }
+h2 span, h3 span, h4 span { color:var(--muted); font-weight:normal; font-size:.9rem; }
+article h3, article h4 { font-size:1rem; margin:0 0 8px; color:var(--accent); }
+.topic { font-size:1.05rem; margin:28px 0 0; }
 code { background:var(--code); border-radius:4px; padding:.1em .35em; font:.88em/1.5 Consolas,Menlo,monospace; overflow-wrap:anywhere; }
 pre { background:var(--code); border-radius:8px; padding:12px; overflow-x:auto; }
 pre code { padding:0; background:none; overflow-wrap:normal; }
@@ -45,27 +46,31 @@ footer { position:fixed; inset:auto 0 0; background:var(--card); border-top:1px 
 button { font:inherit; font-weight:600; padding:6px 18px; border:1px solid var(--accent); border-radius:8px; background:none; color:var(--accent); cursor:pointer; }
 button[aria-pressed=true] { background:var(--accent); color:var(--card); }
 button:disabled { opacity:.45; cursor:not-allowed; }
+#filter { display:flex; flex-wrap:wrap; gap:12px 20px; margin:20px 0 0; }
+select { font:inherit; font-size:16px; max-width:100%; padding:4px 8px; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:8px; }
+[hidden] { display:none !important; }
+a { color:var(--accent); }
 .next { color:var(--muted); font-size:.9rem; }
 :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 </style>
 </head>
 <body>
 <main>
-<h1>回想週刊 __DAY__</h1>
-<p class="intro">共 __COUNT__ 題。先憑記憶作答，再展開答案核對。不看答案也答得出，按「想得起來」；要看答案才懂，按「先看了答案」，很快會再出現。沒時間做的不用按，下期先出。按錯了，再按一次就取消。</p>
+<h1>__TITLE__</h1>
+__LINK__<p class="intro">__INTRO__</p>
 <p class="intro" id="offline" hidden><strong>這樣開啟不能記錄進度，答案也只會留在這個瀏覽器。</strong>請改用 <code>_review/open.cmd</code> 開啟。</p>
 __ITEMS__
 </main>
 <footer><span id="count" role="status"></span></footer>
 <script>
 const boxes = [...document.querySelectorAll("textarea")];
-const key = box => "recall-__DAY__-" + box.dataset.id;
+const key = box => `recall-${box.dataset.day}-${box.dataset.id}`;
 // Storage can be blocked (private mode, sandboxed preview); the page must still work.
 const load = k => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const forget = k => { try { localStorage.removeItem(k); } catch {} };
 const served = location.protocol === "http:";
-const post = (path, body, keepalive = false) => fetch(path, {
+const post = (path, body, keepalive = false) => fetch("__API__" + path, {
   method: "POST",
   keepalive,
   headers: { "Content-Type": "application/json", "X-Recall": "1" },
@@ -84,7 +89,7 @@ const store = box => {
     if (text === stored.get(box)) return forget(key(box));
     const note = box.nextElementSibling;
     try {
-      const response = await post("/answer", { id: box.dataset.id, text });
+      const response = await post("/answer", { id: box.dataset.id, day: box.dataset.day, text });
       if (!response.ok) throw new Error(await response.text());
       stored.set(box, text);
       if (box.value === text) { forget(key(box)); note.textContent = "答案已存檔"; }
@@ -111,7 +116,7 @@ for (const box of boxes) {
 }
 if (served) addEventListener("pagehide", () => {
   for (const box of boxes) {
-    if (box.value !== stored.get(box)) post("/answer", { id: box.dataset.id, text: box.value }, true).catch(() => {});
+    if (box.value !== stored.get(box)) post("/answer", { id: box.dataset.id, day: box.dataset.day, text: box.value }, true).catch(() => {});
   }
 });
 const groups = [...document.querySelectorAll(".results")];
@@ -119,7 +124,7 @@ const chosen = group => group.querySelector("button[aria-pressed=true]");
 const update = () => {
   const done = groups.map(chosen).filter(Boolean);
   const peeked = done.filter(b => b.dataset.result === "peeked").length;
-  document.getElementById("count").textContent = `已完成 ${done.length} / ${groups.length}` + (peeked ? `，不熟 ${peeked}` : "");
+  document.getElementById("count").textContent = ("__API__" ? `今天已記錄 ${done.length} 題` : `已完成 ${done.length} / ${groups.length}`) + (peeked ? `，不熟 ${peeked}` : "");
 };
 document.getElementById("offline").hidden = served;
 for (const group of groups) {
@@ -146,7 +151,7 @@ for (const group of groups) {
   }
 }
 update();
-</script>
+__SCRIPT__</script>
 </body>
 </html>
 """
@@ -186,8 +191,9 @@ def state_text(question, result):
     return "已畢業，不再出現" if question["status"] == "graduated" else f"下次 {question['due']}"
 
 
-def article(number, q, day, result, mine):
-    """`mine` holds the user's answers to this question by issue date."""
+def article(number, q, day, result, mine, state="", level=3, recordable=True):
+    """`mine` holds the user's answers to this question by date, and `day` the date of the one typed here.
+    `state` is shown beside the buttons, which a question that is not `recordable` lacks."""
     last = max((d for d in mine if d < day), default=None)
     # Inside the folded part: seeing it first would turn recall into rereading.
     previous = (
@@ -195,28 +201,36 @@ def article(number, q, day, result, mine):
         if last
         else ""
     )
-    buttons = "".join(
+    buttons = "" if not recordable else "".join(
         f'<button type="button" data-result="{name}" aria-pressed="{str(name == result).lower()}">{label}</button>'
         for name, label in RESULTS.items()
     )
     updated = f" <span>內容已更新（{q['updated']['date']}）</span>" if outdated(q, before(q, day)) else ""
     return f"""<article>
-<h3>{number}. {html.escape(q['type'])}{updated}</h3>
+<h{level}>{number}. {html.escape(q['type'])}{updated}</h{level}>
 {render(q['question'])}
-<textarea data-id="{q['id']}" aria-label="第 {number} 題的答案" placeholder="憑記憶寫下答案" autocomplete="off">
+<textarea data-id="{q['id']}" data-day="{day}" aria-label="第 {number} 題的答案" placeholder="憑記憶寫下答案" autocomplete="off">
 {html.escape(mine.get(day, ''))}</textarea>
 <div class="saved" role="status"></div>
 <details><summary>看答案</summary>
 {render(q['answer'])}
 {previous}<p class="source">來源：{html.escape(q['note'])}，{inline(q['section'])}</p>
 </details>
-<div class="results" data-id="{q['id']}">{buttons}<span class="next" role="status">{state_text(q, result)}</span></div>
+<div class="results" data-id="{q['id']}">{buttons}<span class="next" role="status">{state}</span></div>
 </article>"""
 
 
-def issue_page(day, parts, results=None, answers=None):
+def build(title, day, intro, items, link=None, api="", script=""):
+    """Fill the page frame. `link` is an (address, text) pair and `api` the path that saves this page's input."""
+    page = PAGE.replace("__TITLE__", title).replace("__DAY__", day).replace("__API__", api).replace("__SCRIPT__", script)
+    anchor = f'<p class="intro"><a href="{html.escape(link[0])}">{link[1]}</a></p>\n' if link else ""
+    # The questions go in last, so that text inside them is never taken for a placeholder.
+    return page.replace("__LINK__", anchor).replace("__INTRO__", intro).replace("__ITEMS__", items)
+
+
+def issue_page(day, parts, results=None, answers=None, all_link=None):
     """`parts` maps the names in SECTIONS to questions; `results` maps an id to its result in this issue;
-    `answers` is the content of answers.json."""
+    `answers` is the content of answers.json; `all_link` is the address of the page with every question."""
     items = []
     number = 0
     for name, questions in parts.items():
@@ -224,6 +238,12 @@ def issue_page(day, parts, results=None, answers=None):
             items.append(f"<h2>{SECTIONS[name]} <span>{len(questions)} 題</span></h2>")
         for q in questions:
             number += 1
-            items.append(article(number, q, day, (results or {}).get(q["id"]), (answers or {}).get(q["id"], {})))
-    page = PAGE.replace("__DAY__", day).replace("__COUNT__", str(number))
-    return page.replace("__ITEMS__", "\n".join(items))
+            result = (results or {}).get(q["id"])
+            mine = (answers or {}).get(q["id"], {})
+            items.append(article(number, q, day, result, mine, state_text(q, result)))
+    intro = (
+        f"共 {number} 題。先憑記憶作答，再展開答案核對。不看答案也答得出，按「想得起來」；"
+        "要看答案才懂，按「先看了答案」，很快會再出現。沒時間做的不用按，下期先出。按錯了，再按一次就取消。"
+    )
+    link = (all_link, "全部題目") if all_link else None
+    return build(f"回想週刊 {day}", day, intro, "\n".join(items), link)
