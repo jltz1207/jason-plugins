@@ -2,8 +2,8 @@
 
 All state lives in <vault>/_review/:
   topics.md        checklist of the folders that get questions, edited by the user
-  config.json      excluded files, skipped notes, issue size, monthly limit
-  questions.json   every question, its schedule and the dates it was read
+  config.json      excluded files, skipped notes, issue size and mix, intervals, monthly limit
+  questions.json   every question, its schedule and how each attempt went
   answers.json     what the user typed, by question and issue date
   weekly/*         one generated issue per week, named by date, as .md and .html
   months/*         generated progress pages, one per calendar month plus README.md
@@ -24,13 +24,12 @@ from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from issue_html import issue_page
-from month_pages import UNDATED, month_page, note_month, overview_page
+from attempts import before, kind, outdated, result_since, streak
+from issue_html import SECTIONS, issue_page, state_text
+from month_pages import PROGRESS, UNDATED, month_page, note_month, overview_page, progress
 from topics import TEMPLATE, TopicError, append_undecided, find, new_folders, parse
+from vault_git import changed_since, fetch_main, head, newer_on_main
 
-# Days until the question returns after it was read 1, 2, 3, 4 times.
-# Reading it once more after the last interval graduates it.
-INTERVALS = [7, 21, 56, 140]
 # A weekly session drifts by a day or two; do not push a question back a whole week for that.
 DUE_WINDOW_DAYS = 2
 PORT = 8765
@@ -39,7 +38,16 @@ REQUIRED = ("note", "section", "type", "question", "answer")
 
 DEFAULT_CONFIG = {
     "exclude": ["README.md", "CLAUDE.md", "CONTRIBUTING.md", "progress.md", "gap-analysis.md"],
+    # New plus review questions of one issue. New ones get `new_per_issue` places, reviews the rest;
+    # when one side has too few, the other fills its places.
     "issue_size": 20,
+    "new_per_issue": 14,
+    # Questions whose answer was needed last time come on top of issue_size, at most this many.
+    "relearn_limit": 10,
+    "relearn_days": 7,
+    # Days until a question returns after it was recalled 1, 2, 3 times in a row.
+    # Recalling it once more graduates it.
+    "review_days": [30, 90, 180],
     # Most questions the notes of one calendar month may have.
     "monthly_limit": 15,
     # Path pattern -> why these notes get no question, although their topic is selected.
@@ -72,11 +80,6 @@ def note_hash(path):
     return hashlib.sha1(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:12]
 
 
-def read_since(question, day):
-    """Has the question been read in the issue published on `day`?"""
-    return bool(question["history"]) and question["history"][-1]["date"] >= day
-
-
 class Bank:
     def __init__(self, vault):
         self.vault = vault
@@ -90,6 +93,9 @@ class Bank:
         except TopicError as error:
             fail(error)
         self.by_id = {q["id"]: q for q in self.data["questions"]}
+        # The attempts are the record; dates follow from them, so a changed interval applies at once.
+        for question in self.data["questions"]:
+            self.schedule(question)
 
     def answers(self):
         try:
@@ -148,6 +154,7 @@ class Bank:
         questions = self.questions_by_month()
         questions.pop(UNDATED, None)
         paused = {q["id"] for q in self.data["questions"] if not self.selected(q["note"])}
+        blocked = self.blocked()
         issued = {i for ids in self.data["issues"].values() for i in ids}
         limit = self.config["monthly_limit"]
         months = {m: (sorted(notes.get(m, [])), questions.get(m, [])) for m in {*notes, *questions}}
@@ -155,7 +162,7 @@ class Bank:
         for month, (rels, asked) in months.items():
             skipped = {rel: why for rel in rels if (why := self.skip_reason(rel))}
             pages[f"{month}.md"] = month_page(
-                month, rels, asked, skipped, self.topic_name, limit, issued, paused
+                month, rels, asked, skipped, self.topic_name, limit, issued, paused, blocked
             )
         folder = self.root / "months"
         for name, text in pages.items():
@@ -174,32 +181,74 @@ class Bank:
     def due(self, today):
         limit = (today + timedelta(days=DUE_WINDOW_DAYS)).isoformat()
         active = [q for q in self.data["questions"] if q["status"] == "active" and self.selected(q["note"])]
-        # Reviews before never-asked questions, then the most overdue first.
-        return sorted(
-            (q for q in active if q["due"] <= limit),
-            key=lambda q: (not q["history"], q["due"], q["id"]),
-        )
+        # The longest waiting first, which also puts questions left open in an earlier issue in front.
+        return sorted((q for q in active if q["due"] <= limit), key=lambda q: (q["due"], q["id"]))
 
-    def set_read(self, question, read, issue_day, today):
-        """Mark a question read, or undo that, once per issue. The schedule follows from the count.
+    def blocked(self):
+        """Map the id of each question that must not be asked until somebody checked it to the reason."""
+        newer = newer_on_main(self.vault)
+        reasons = {}
+        for q in self.data["questions"]:
+            if q["status"] == "retired" or not self.selected(q["note"]):
+                continue
+            state = self.note_state(q)
+            if "hold" in q:
+                reasons[q["id"]] = f"on hold: {q['hold']}"
+            elif q["note"] in newer:
+                reasons[q["id"]] = "note is newer on main"
+            elif state != "ok":
+                reasons[q["id"]] = f"note {state}"
+        return reasons
+
+    def select(self, today):
+        """The questions of the next issue, by part."""
+        parts = {name: [] for name in SECTIONS}
+        blocked = self.blocked()
+        for q in self.due(today):
+            if q["id"] not in blocked:
+                parts[kind(q, q["history"])].append(q)
+        size = self.config["issue_size"]
+        reviews = min(len(parts["review"]), size - min(len(parts["new"]), self.config["new_per_issue"], size))
+        return {
+            "new": parts["new"][: size - reviews],
+            "review": parts["review"][:reviews],
+            "relearn": parts["relearn"][: self.config["relearn_limit"]],
+        }
+
+    def schedule(self, question):
+        """Derive status and due date from the attempts."""
+        if question["status"] == "retired":
+            return
+        history, days = question["history"], self.config["review_days"]
+        count = streak(history)
+        question["status"] = "graduated" if count > len(days) else "active"
+        if not history:
+            question["due"] = question["created"]
+        elif outdated(question, history):
+            question["status"], question["due"] = "active", question["updated"]["date"]
+        elif count <= len(days):
+            wait = days[count - 1] if count else self.config["relearn_days"]
+            question["due"] = (date.fromisoformat(history[-1]["date"]) + timedelta(days=wait)).isoformat()
+
+    def set_result(self, question, result, issue_day, today):
+        """Record how a question went ("recalled" or "peeked"), or None to undo; once per issue.
 
         Does not refresh the month pages: scanning the vault would delay the button.
         """
         if question["status"] == "retired":
             fail(f"{question['id']} is retired")
-        if read == read_since(question, issue_day):
+        current = result_since(question, issue_day)
+        if result == current:
             return
-        if read:
-            question["history"].append({"date": today.isoformat()})
-        else:
-            question["history"].pop()
-        count = len(question["history"])
-        question["status"] = "graduated" if count > len(INTERVALS) else "active"
-        if not count:
-            question["due"] = question["created"]
-        elif count <= len(INTERVALS):
-            last = date.fromisoformat(question["history"][-1]["date"])
-            question["due"] = (last + timedelta(days=INTERVALS[count - 1])).isoformat()
+        # Correcting a wrong click must not move the date of the attempt.
+        day = question["history"].pop()["date"] if current else today.isoformat()
+        if result:
+            question["history"].append({"date": day, "result": result})
+            if "updated" in question:
+                # The page showed the new answer.
+                seen = len(question["history"]) - 1
+                question["updated"]["attempts"] = min(question["updated"]["attempts"], seen)
+        self.schedule(question)
         write_json(self.root / "questions.json", self.data)
 
     def note_state(self, question):
@@ -234,7 +283,7 @@ class Bank:
             write_text(self.topics_path, text)
 
     def latest_issue(self):
-        """Return (date, ids not read yet) of the newest issue, or (None, [])."""
+        """Return (date, ids without a result yet) of the newest issue, or (None, [])."""
         if not self.data["issues"]:
             return None, []
         day = max(self.data["issues"])
@@ -242,7 +291,7 @@ class Bank:
             i
             for i in self.data["issues"][day]
             if self.by_id[i]["status"] == "active"
-            and not read_since(self.by_id[i], day)
+            and not result_since(self.by_id[i], day)
         ]
         return day, pending
 
@@ -267,8 +316,14 @@ def cmd_plan(bank, args):
     bank.write_months()
     if not any(topic.selected for topic in bank.topics.values()):
         fail("no topics selected; run init first, or tick topics in _review/topics.md")
-    size = bank.config["issue_size"]
-    selected = bank.due(args.date)[:size]
+    parts = bank.select(args.date)
+    selected = [q for part in parts.values() for q in part]
+    # New questions are the main part, so a shortage of them counts even when reviews fill the issue.
+    short = max(
+        bank.config["new_per_issue"] - len(parts["new"]),
+        bank.config["issue_size"] - len(parts["new"]) - len(parts["review"]),
+        0,
+    )
     counts = {}
     for q in bank.data["questions"]:
         if q["status"] == "retired":
@@ -286,12 +341,9 @@ def cmd_plan(bank, args):
         "latest_issue": day,
         "latest_issue_pending": pending,
         "selected": [q["id"] for q in selected],
-        "new_questions_needed": size - len(selected),
-        "check_against_note": [
-            {"id": q["id"], "note": q["note"], "state": state}
-            for q in selected
-            if (state := bank.note_state(q)) != "ok"
-        ],
+        "parts": {name: len(part) for name, part in parts.items()},
+        "new_questions_needed": short,
+        "blocked": bank.blocked(),
         "undecided_topics": [t.folder for t in bank.topics.values() if not t.decided],
         "months": dict(sorted(months.items(), reverse=True)),
         "covered_notes": counts,
@@ -346,7 +398,10 @@ def cmd_add(bank, args):
 
 
 def cmd_edit(bank, args):
-    """Fix a question after its note changed; the schedule and history are kept."""
+    """Record that a question was checked against its note, with any changes; its history is kept.
+
+    With --answer-changed, a question the user already did comes back at once, because they remember the old answer.
+    """
     question = bank.get(args.id)
     changes = json.loads(Path(args.file).read_text(encoding="utf-8")) if args.file else {}
     unknown = set(changes) - set(REQUIRED)
@@ -357,8 +412,47 @@ def cmd_edit(bank, args):
     updated["note_hash"] = note_hash(bank.vault / updated["note"])
     updated["month"] = note_month(bank.vault / updated["note"])
     question.update(updated)
+    question.pop("hold", None)
+    if args.answer_changed and question["history"]:
+        question["updated"] = {"date": args.date.isoformat(), "attempts": len(question["history"])}
+    bank.schedule(question)
     bank.save()
     print(f"{args.id} now matches {question['note']}")
+
+
+def cmd_hold(bank, args):
+    """Stop asking a question until `edit` confirms it, e.g. because two notes contradict each other."""
+    bank.get(args.id)["hold"] = args.reason
+    bank.save()
+    print(f"{args.id} on hold: {args.reason}")
+
+
+def cmd_check(bank, args):
+    """List what may have made questions outdated: changed notes, newer versions on main, newer notes."""
+    if args.done:
+        bank.data["checked"] = {"date": args.date.isoformat(), "commit": head(bank.vault)}
+        bank.save()
+        print(f"all questions checked against the notes of {bank.data['checked']['commit'][:7] or 'today'}")
+        return
+    fetched = fetch_main(bank.vault)
+    checked = bank.data.get("checked", {})
+    changed = changed_since(bank.vault, checked["commit"]) if checked.get("commit") else None
+    topics = {}
+    for q in bank.data["questions"]:
+        if q["status"] != "retired" and bank.selected(q["note"]):
+            topics.setdefault(bank.topic_name(q["note"]), []).append(q["id"])
+    notes = {}
+    for rel in bank.notes() if changed is None else sorted(changed.intersection(bank.notes())):
+        notes.setdefault(bank.topic_name(rel), []).append(rel)
+    result = {
+        "main_fetched": fetched,
+        "blocked": bank.blocked(),
+        "last_check": checked or None,
+        # Without a usable last check every note counts as changed.
+        "changed_notes": notes,
+        "questions_by_topic": {topic: ids for topic, ids in topics.items() if topic in notes},
+    }
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 def cmd_retire(bank, args):
@@ -368,49 +462,58 @@ def cmd_retire(bank, args):
 
 
 def cmd_publish(bank, args):
-    selected = bank.due(args.date)[: bank.config["issue_size"]]
-    if not selected:
+    parts = bank.select(args.date)
+    if not any(parts.values()):
         fail("nothing is due; add questions first")
     day = args.date.isoformat()
     issue = bank.root / "weekly" / f"{day}.md"
-    if any(read_since(bank.by_id[i], day) for i in bank.data["issues"].get(day, [])):
-        fail(f"issue {day} already has questions marked as read")
-    # Keep questions of one folder adjacent so confusable concepts meet each other.
-    selected.sort(key=lambda q: (q["note"], q["id"]))
+    if any(result_since(bank.by_id[i], day) for i in bank.data["issues"].get(day, [])):
+        fail(f"issue {day} already has recorded questions")
+    for part in parts.values():
+        # Keep questions of one folder adjacent so confusable concepts meet each other.
+        part.sort(key=lambda q: (q["note"], q["id"]))
+    selected = [q for part in parts.values() for q in part]
     lines = [
         f"# 回想週刊 {day}",
         "",
         f"共 {len(selected)} 題。先憑記憶寫下或說出答案，再展開對照；"
-        "用 `_review/open.cmd` 開啟網頁版，按「已讀」才會記錄進度。",
+        "用 `_review/open.cmd` 開啟網頁版，按「想得起來」或「先看了答案」才會記錄進度。",
     ]
-    for number, q in enumerate(selected, 1):
-        label = f"第 {len(q['history']) + 1} 次" if q["history"] else "新題"
-        # Obsidian and GitHub both need %20 for spaces in a link target.
-        target = "../../" + q["note"].replace(" ", "%20")
-        lines += [
-            "",
-            "---",
-            f"## {number}. {q['type']}（{label}）",
-            "",
-            q["question"],
-            "",
-            "<details>",
-            "<summary>答案</summary>",
-            "",
-            q["answer"],
-            "",
-            f"來源：[{Path(q['note']).name}]({target})，{html.escape(q['section'], quote=False)}",
-            "",
-            "</details>",
-            "",
-            f"<!-- {q['id']} -->",
-        ]
+    number = 0
+    for name, part in parts.items():
+        if part:
+            lines += ["", "---", f"## {SECTIONS[name]}（{len(part)} 題）"]
+        for index, q in enumerate(part):
+            number += 1
+            # Obsidian and GitHub both need %20 for spaces in a link target.
+            target = "../../" + q["note"].replace(" ", "%20")
+            lines += [
+                "",
+                *(["---"] if index else []),
+                f"### {number}. {q['type']}",
+                "",
+                q["question"],
+                "",
+                "<details>",
+                "<summary>答案</summary>",
+                "",
+                q["answer"],
+                "",
+                f"來源：[{Path(q['note']).name}]({target})，{html.escape(q['section'], quote=False)}",
+                "",
+                "</details>",
+                "",
+                f"<!-- {q['id']} -->",
+            ]
     write_text(issue, "\n".join(lines) + "\n")
-    write_text(issue.with_suffix(".html"), issue_page(day, selected))
+    write_text(issue.with_suffix(".html"), issue_page(day, parts))
     bank.data["issues"][day] = [q["id"] for q in selected]
     bank.save()
     print(issue)
     print(issue.with_suffix(".html"))
+    print(", ".join(f"{name}: {len(part)}" for name, part in parts.items()))
+    if left_out := bank.blocked():
+        print(f"not asked until checked: {', '.join(left_out)}")
 
 
 def cmd_months(bank, args):
@@ -429,11 +532,11 @@ def cmd_show(bank, args):
             print(f"A: {q['answer']}")
         print()
     if not ids:
-        print("no unread questions")
+        print("no open questions")
 
 
 def cmd_serve(bank, args):
-    """Serve the latest issue on this computer, so that it can save answers and reads."""
+    """Serve the latest issue on this computer, so that it can save answers and results."""
     bank.write_months()
     lock = threading.Lock()
     host = f"127.0.0.1:{args.port}"
@@ -461,9 +564,11 @@ def cmd_serve(bank, args):
             day = current.latest_issue()[0]
             if not day:
                 return self.reply(404, "no issue published yet")
-            questions = [current.by_id[i] for i in current.data["issues"][day]]
-            read = {q["id"] for q in questions if read_since(q, day)}
-            self.reply(200, issue_page(day, questions, read, answers), "text/html")
+            parts = {name: [] for name in SECTIONS}
+            for q in (current.by_id[i] for i in current.data["issues"][day]):
+                parts[kind(q, before(q, day))].append(q)
+            results = {q["id"]: result_since(q, day) for part in parts.values() for q in part}
+            self.reply(200, issue_page(day, parts, results, answers), "text/html")
 
         def do_POST(self):
             # Other websites cannot send this header or host without permission, so they cannot write here.
@@ -484,13 +589,15 @@ def cmd_serve(bank, args):
                             return self.reply(400, f"an answer is text of at most {MAX_ANSWER} characters")
                         current.set_answer(question, day, body["text"])
                         return self.reply(200, "saved")
-                    current.set_read(question, bool(body["read"]), day, date.today())
+                    if body["result"] not in ("recalled", "peeked", None):
+                        return self.reply(400, "unknown result; reload the page")
+                    current.set_result(question, body["result"], day, date.today())
             except (KeyError, TypeError, ValueError):
                 return self.reply(400, "bad request")
             except SystemExit as error:
                 return self.reply(409, str(error))
-            result = {k: question[k] for k in ("due", "status")}
-            self.reply(200, json.dumps({**result, "count": len(question["history"])}), "application/json")
+            state = state_text(question, body["result"])
+            self.reply(200, json.dumps({"result": body["result"], "state": state}), "application/json")
             with lock:
                 Bank(bank.vault).write_months()
 
@@ -518,11 +625,10 @@ def cmd_serve(bank, args):
 def cmd_stats(bank, args):
     questions = [q for q in bank.data["questions"] if q["status"] != "retired"]
     print(f"questions: {len(questions)}, due now: {len(bank.due(args.date))}")
-    print(f"graduated: {sum(q['status'] == 'graduated' for q in questions)}")
     for topic in sorted({bank.topic_name(q["note"]) for q in questions}):
         mine = [q for q in questions if bank.topic_name(q["note"]) == topic]
-        counts = [sum(len(q["history"]) == n for q in mine) for n in range(len(INTERVALS) + 2)]
-        print(f"{topic}: " + ", ".join(f"read {n}x: {c}" for n, c in enumerate(counts) if c))
+        total, *counts = progress(mine)
+        print(f"{topic}: {total} questions, " + ", ".join(f"{n}: {c}" for n, c in zip(PROGRESS, counts) if c))
 
 
 def main():
@@ -545,7 +651,15 @@ def main():
     p = sub.add_parser("edit", help="mark a question as re-checked, optionally changing fields from a JSON object")
     p.add_argument("id")
     p.add_argument("file", nargs="?")
+    p.add_argument("--answer-changed", action="store_true", help="the old answer was wrong; ask again soon")
     p.set_defaults(run=cmd_edit)
+    p = sub.add_parser("check", help="list notes and questions to compare, because notes changed since the last check")
+    p.add_argument("--done", action="store_true", help="record that everything up to now was compared")
+    p.set_defaults(run=cmd_check)
+    p = sub.add_parser("hold", help="do not ask a question until edit confirms it")
+    p.add_argument("id")
+    p.add_argument("reason")
+    p.set_defaults(run=cmd_hold)
     p = sub.add_parser("retire", help="stop asking a question")
     p.add_argument("id")
     p.set_defaults(run=cmd_retire)
@@ -553,15 +667,15 @@ def main():
     p.set_defaults(run=cmd_publish)
     p = sub.add_parser("months", help="refresh the progress page of each month")
     p.set_defaults(run=cmd_months)
-    p = sub.add_parser("show", help="unread questions of the latest issue, or the given ids")
+    p = sub.add_parser("show", help="open questions of the latest issue, or the given ids")
     p.add_argument("ids", nargs="*")
     p.add_argument("--answers", action="store_true")
     p.set_defaults(run=cmd_show)
-    p = sub.add_parser("serve", help="open the latest issue in the browser and record the read buttons")
+    p = sub.add_parser("serve", help="open the latest issue in the browser and record answers and results")
     p.add_argument("--port", type=int, default=PORT)
     p.add_argument("--no-open", action="store_true", help="do not open the browser")
     p.set_defaults(run=cmd_serve)
-    p = sub.add_parser("stats", help="how often the questions were read, by topic")
+    p = sub.add_parser("stats", help="how many questions are new, reviewed, to relearn or graduated, by topic")
     p.set_defaults(run=cmd_stats)
 
     args = parser.parse_args()

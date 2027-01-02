@@ -1,11 +1,16 @@
 """Render one recall issue as a standalone HTML page.
 
-Saving answers and the read buttons need `recall.py serve`; opened as a file the page
+Saving answers and the result buttons need `recall.py serve`; opened as a file the page
 keeps answers in that browser only.
 """
 
 import html
 import re
+
+from attempts import before, outdated
+
+SECTIONS = {"new": "新題", "review": "複習", "relearn": "上次不熟"}
+RESULTS = {"recalled": "想得起來", "peeked": "先看了答案"}
 
 PAGE = """<!DOCTYPE html>
 <html lang="zh-Hant">
@@ -22,8 +27,9 @@ main { max-width:760px; margin:0 auto; padding:32px 16px 110px; }
 h1 { font-size:1.6rem; margin:0 0 4px; }
 .intro, .meta, .source { color:var(--muted); font-size:.9rem; }
 article { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px; margin:20px 0; }
-h2 { font-size:1rem; margin:0 0 8px; color:var(--accent); }
-h2 span { color:var(--muted); font-weight:normal; }
+h2 { font-size:1.2rem; margin:36px 0 0; }
+h2 span, h3 span { color:var(--muted); font-weight:normal; font-size:.9rem; }
+h3 { font-size:1rem; margin:0 0 8px; color:var(--accent); }
 code { background:var(--code); border-radius:4px; padding:.1em .35em; font:.88em/1.5 Consolas,Menlo,monospace; overflow-wrap:anywhere; }
 pre { background:var(--code); border-radius:8px; padding:12px; overflow-x:auto; }
 pre code { padding:0; background:none; overflow-wrap:normal; }
@@ -35,19 +41,19 @@ summary { cursor:pointer; color:var(--accent); font-weight:600; }
 .last { margin-top:12px; padding:8px 12px; border-left:3px solid var(--line); }
 .last p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
 footer { position:fixed; inset:auto 0 0; background:var(--card); border-top:1px solid var(--line); padding:10px 16px; display:flex; gap:16px; justify-content:center; align-items:center; }
-button { font:inherit; font-weight:600; padding:6px 18px; border:0; border-radius:8px; background:var(--accent); color:var(--card); cursor:pointer; }
-button.read { margin-top:12px; }
-button.done { background:none; color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+.results { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:14px; }
+button { font:inherit; font-weight:600; padding:6px 18px; border:1px solid var(--accent); border-radius:8px; background:none; color:var(--accent); cursor:pointer; }
+button[aria-pressed=true] { background:var(--accent); color:var(--card); }
 button:disabled { opacity:.45; cursor:not-allowed; }
-.next { margin-left:12px; color:var(--muted); font-size:.9rem; }
+.next { color:var(--muted); font-size:.9rem; }
 :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 </style>
 </head>
 <body>
 <main>
 <h1>回想週刊 __DAY__</h1>
-<p class="intro">共 __COUNT__ 題。先憑記憶作答，再展開答案。按「已讀」會記錄次數並排下次日期；想不起來就先不要按，下期會再出現。</p>
-<p class="intro" id="offline" hidden><strong>這樣開啟不能記錄已讀，答案也只會留在這個瀏覽器。</strong>請改用 <code>_review/open.cmd</code> 開啟。</p>
+<p class="intro">共 __COUNT__ 題。先憑記憶作答，再展開答案核對。不看答案也答得出，按「想得起來」；要看答案才懂，按「先看了答案」，很快會再出現。沒時間做的不用按，下期先出。按錯了，再按一次就取消。</p>
+<p class="intro" id="offline" hidden><strong>這樣開啟不能記錄進度，答案也只會留在這個瀏覽器。</strong>請改用 <code>_review/open.cmd</code> 開啟。</p>
 __ITEMS__
 </main>
 <footer><span id="count" role="status"></span></footer>
@@ -108,34 +114,36 @@ if (served) addEventListener("pagehide", () => {
     if (box.value !== stored.get(box)) post("/answer", { id: box.dataset.id, text: box.value }, true).catch(() => {});
   }
 });
-const buttons = [...document.querySelectorAll("button.read")];
+const groups = [...document.querySelectorAll(".results")];
+const chosen = group => group.querySelector("button[aria-pressed=true]");
 const update = () => {
-  const done = buttons.filter(b => b.classList.contains("done")).length;
-  document.getElementById("count").textContent = `已讀 ${done} / ${buttons.length}`;
-};
-const show = (button, read) => {
-  button.classList.toggle("done", read);
-  button.textContent = read ? "✓ 已讀（按一下取消）" : "已讀";
+  const done = groups.map(chosen).filter(Boolean);
+  const peeked = done.filter(b => b.dataset.result === "peeked").length;
+  document.getElementById("count").textContent = `已完成 ${done.length} / ${groups.length}` + (peeked ? `，不熟 ${peeked}` : "");
 };
 document.getElementById("offline").hidden = served;
-for (const button of buttons) {
-  button.disabled = !served;
-  button.addEventListener("click", async () => {
-    const read = !button.classList.contains("done");
-    const next = button.nextElementSibling;
-    button.disabled = true;
-    try {
-      const response = await post("/read", { id: button.dataset.id, read });
-      if (!response.ok) throw new Error(await response.text());
-      const result = await response.json();
-      show(button, read);
-      next.textContent = !read ? "" : result.status === "graduated" ? `第 ${result.count} 次，已畢業` : `第 ${result.count} 次，下次 ${result.due}`;
-    } catch (error) {
-      next.textContent = `沒有記錄：${reason(error)}`;
-    }
-    button.disabled = false;
-    update();
-  });
+for (const group of groups) {
+  const buttons = [...group.querySelectorAll("button")];
+  const next = group.querySelector(".next");
+  for (const button of buttons) {
+    button.disabled = !served;
+    button.addEventListener("click", async () => {
+      const result = button === chosen(group) ? null : button.dataset.result;
+      for (const b of buttons) b.disabled = true;
+      try {
+        const response = await post("/read", { id: group.dataset.id, result });
+        if (!response.ok) throw new Error(await response.text());
+        const saved = await response.json();
+        for (const b of buttons) b.setAttribute("aria-pressed", b.dataset.result === saved.result);
+        next.textContent = saved.state;
+      } catch (error) {
+        next.textContent = `沒有記錄：${reason(error)}`;
+      }
+      for (const b of buttons) b.disabled = false;
+      button.focus();
+      update();
+    });
+  }
 }
 update();
 </script>
@@ -171,37 +179,51 @@ def render(text):
     return "\n".join(out)
 
 
-def issue_page(day, questions, read=(), answers=None):
-    """`read` holds the ids already marked as read in this issue; `answers` is the content of answers.json."""
-    items = []
-    for number, q in enumerate(questions, 1):
-        done = q["id"] in read
-        times = len(q["history"]) + (not done)
-        label = f"第 {times} 次" if times > 1 else "新題"
-        state = ""
-        if done:
-            state = f"第 {times} 次，" + ("已畢業" if q["status"] == "graduated" else f"下次 {q['due']}")
-        mine = (answers or {}).get(q["id"], {})
-        last = max((d for d in mine if d < day), default=None)
-        # Inside the folded part: seeing it first would turn recall into rereading.
-        before = (
-            f'<div class="last"><strong>你上次的答案（{last}）</strong><p>{html.escape(mine[last])}</p></div>\n'
-            if last
-            else ""
-        )
-        items.append(
-            f"""<article>
-<h2>{number}. {html.escape(q['type'])} <span>{label}</span></h2>
+def state_text(question, result):
+    """When the question returns, shown beside the buttons once one is chosen."""
+    if not result:
+        return ""
+    return "已畢業，不再出現" if question["status"] == "graduated" else f"下次 {question['due']}"
+
+
+def article(number, q, day, result, mine):
+    """`mine` holds the user's answers to this question by issue date."""
+    last = max((d for d in mine if d < day), default=None)
+    # Inside the folded part: seeing it first would turn recall into rereading.
+    previous = (
+        f'<div class="last"><strong>你上次的答案（{last}）</strong><p>{html.escape(mine[last])}</p></div>\n'
+        if last
+        else ""
+    )
+    buttons = "".join(
+        f'<button type="button" data-result="{name}" aria-pressed="{str(name == result).lower()}">{label}</button>'
+        for name, label in RESULTS.items()
+    )
+    updated = f" <span>內容已更新（{q['updated']['date']}）</span>" if outdated(q, before(q, day)) else ""
+    return f"""<article>
+<h3>{number}. {html.escape(q['type'])}{updated}</h3>
 {render(q['question'])}
 <textarea data-id="{q['id']}" aria-label="第 {number} 題的答案" placeholder="憑記憶寫下答案" autocomplete="off">
 {html.escape(mine.get(day, ''))}</textarea>
 <div class="saved" role="status"></div>
 <details><summary>看答案</summary>
 {render(q['answer'])}
-{before}<p class="source">來源：{html.escape(q['note'])}，{inline(q['section'])}</p>
+{previous}<p class="source">來源：{html.escape(q['note'])}，{inline(q['section'])}</p>
 </details>
-<button class="read{' done' if done else ''}" type="button" data-id="{q['id']}">{'✓ 已讀（按一下取消）' if done else '已讀'}</button><span class="next" role="status">{state}</span>
+<div class="results" data-id="{q['id']}">{buttons}<span class="next" role="status">{state_text(q, result)}</span></div>
 </article>"""
-        )
-    page = PAGE.replace("__DAY__", day).replace("__COUNT__", str(len(questions)))
+
+
+def issue_page(day, parts, results=None, answers=None):
+    """`parts` maps the names in SECTIONS to questions; `results` maps an id to its result in this issue;
+    `answers` is the content of answers.json."""
+    items = []
+    number = 0
+    for name, questions in parts.items():
+        if questions:
+            items.append(f"<h2>{SECTIONS[name]} <span>{len(questions)} 題</span></h2>")
+        for q in questions:
+            number += 1
+            items.append(article(number, q, day, (results or {}).get(q["id"]), (answers or {}).get(q["id"], {})))
+    page = PAGE.replace("__DAY__", day).replace("__COUNT__", str(number))
     return page.replace("__ITEMS__", "\n".join(items))

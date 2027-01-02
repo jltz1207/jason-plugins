@@ -1,6 +1,6 @@
 ---
 name: recall
-description: Help Jason remember the notes vault (~/Documents/Jason-storage/notes) with a weekly recall issue — about 20 open questions drawn from chosen topics, answered from memory in a local web page, where a button per question records that it was read and schedules it again at growing intervals. Use when the user runs /notes:recall, or says "溫習筆記", "複習筆記", "考我筆記", "出這週的週刊", "quiz me on my notes", "weekly recall". Not for quizzing on a code repo (repo-quiz) or for writing notes (mark-notes).
+description: Help Jason remember the notes vault (~/Documents/Jason-storage/notes) with a weekly recall issue — about 20 open questions, mostly new ones, drawn from chosen topics, answered from memory in a local web page, where two buttons per question record whether it was recalled or needed the answer, and schedule it again. Use when the user runs /notes:recall, or says "溫習筆記", "複習筆記", "考我筆記", "出這週的週刊", "quiz me on my notes", "weekly recall". Not for quizzing on a code repo (repo-quiz) or for writing notes (mark-notes).
 argument-hint: "[publish | stats | topics]"
 ---
 
@@ -36,16 +36,32 @@ python "${CLAUDE_SKILL_DIR}/scripts/recall.py" --vault <vault> plan
 
 ## Step 2 — Prepare the questions
 
-**Stale questions.** For each entry in `check_against_note`, read the note:
+**Check against the notes first.** A note can be corrected after its question was written, in the same note or in another one. `publish` leaves out every question in `blocked`, so nothing outdated is asked, but only this check clears them.
 
-- `changed`: if question and answer still hold, run `edit <id>`. If not, write the changed fields to a JSON object and run `edit <id> <file.json>`.
-- `missing`: find where the note moved and `edit` its `note` and `section`, or `retire <id>` if the content is gone.
+```bash
+python "${CLAUDE_SKILL_DIR}/scripts/recall.py" --vault <vault> check
+```
 
-**New questions.** Write exactly `new_questions_needed` of them (none if 0), spread over the selected topics.
+It fetches the remote main branch (the checkout is not touched) and prints:
+
+1. `blocked`: question id and reason.
+   - `note changed`: read the note. If question and answer still hold, run `edit <id>`. If not, write the changed fields to a JSON object and run `edit <id> <file.json>`; add `--answer-changed` when the old answer was wrong or misses something essential, so that the user, who learned the old one, sees it again at once.
+   - `note missing`: find where the note moved and `edit` its `note` and `section`, or `retire <id>` if the content is gone.
+   - `note is newer on main`: leave it blocked and tell the user to merge main. Never merge or switch branches yourself.
+   - `on hold`: waits for the user's decision. Once they decided, `edit <id>` releases it.
+2. `changed_notes`: notes added or changed since `last_check`, by topic, with `questions_by_topic`. For each, see what changed (`git diff <last_check commit> -- <note>`) and compare it with the questions of that topic, and of other topics the note talks about. Words such as 更正, 修正, 舊筆記, 和…的差異 mark a correction, but a plain new measurement can contradict an old note too.
+   - The newer note only makes the answer more precise: update the answer as above.
+   - The two notes contradict each other: run `hold <id> "<old note:line> vs <new note:line>: <what differs>"` and report it. Which one is right is the user's decision.
+   - `last_check` is null or its commit is unknown: every note is listed. Compare at least the notes that mark corrections and those on the concepts asked.
+3. Run `check --done` only after all `changed_notes` were compared. If you stopped early, do not run it, and say so.
+
+Only the question bank is changed here, never a note. Report the questions updated, on hold and blocked, by id and note, without their answers.
+
+**New questions.** Write up to `new_questions_needed` of them (none if 0), spread over the selected topics; fewer when the months with notes left have no room.
 
 - `months` in the plan gives, per month, the notes without a question and the `room` left. Read `_review/months/<YYYY-MM>.md` of a month with room and pick from its 「還沒有題目的筆記」, which lists only notes of selected topics. Prefer the basic concepts of a topic, the ones everything else in the folder builds on, over advanced techniques, command lists, logs and indexes. At most 2 questions per note in one issue.
 - **Monthly limit.** A note belongs to the calendar month of its `created` date, and a question to the month of its note. The notes of one month may have at most `monthly_limit` questions (default 15); `add` refuses more, and refuses notes whose topic is not selected. Use `add --over-limit` only when the user explicitly asks for more.
-- Order the JSON list so that topics alternate: unread questions are published in the order they were added.
+- Order the JSON list so that topics alternate: new questions are published in the order they were added.
 - When a single note of a selected topic deserves no question (project document, steps, duplicate, or the user said no), add its path and a short reason in Chinese to `skipped_notes` in `config.json`, so that it is not proposed again. To leave out a whole folder, use `topics.md` instead.
 - Read each chosen note in full. Question and answer come only from the note; if the note marks a claim 推論 or 未實測, the answer says so.
 - `grep` the note path in `_flashcards/`: do not repeat a card that asks for a flag or a single fact. A basic concept may appear in both, because here it is explained in full sentences.
@@ -82,7 +98,15 @@ python "${CLAUDE_SKILL_DIR}/scripts/recall.py" --vault <vault> add <file.json>
 python "${CLAUDE_SKILL_DIR}/scripts/recall.py" --vault <vault> publish
 ```
 
-This writes `_review/weekly/<date>.md` and a standalone `<date>.html` (answer boxes, a read button per question), both with the answers folded. Questions left unread in an older issue are carried over automatically. In `publish` mode stop here: report the issue path and the number of new and review questions, **without** printing any answer.
+This writes `_review/weekly/<date>.md` and a standalone `<date>.html` (answer boxes, two buttons per question), both with the answers folded. In `publish` mode stop here: report the issue path and the number of questions per part, which the command prints, **without** printing any answer.
+
+An issue has three parts. The sizes are in `config.json`:
+
+- `new`, the main part: 14 places (`new_per_issue`).
+- `review`, recalled last time and due again: the other 6 of `issue_size` 20. When one of these two has too few questions, the other fills its places.
+- `relearn`, needed the answer last time: on top of the 20, at most 10 (`relearn_limit`).
+
+Questions left open in an older issue keep their part and come first.
 
 ## Step 4 — Open the issue
 
@@ -96,16 +120,18 @@ It opens the latest issue at `http://127.0.0.1:8765/`. Tell the user the address
 
 How the record works:
 
-- There is no grading. Clicking 「已讀」 adds today's date to the question's `history`; clicking again undoes it. Once per issue.
-- What the user types is saved by itself to `_review/answers.json`, by question id and issue date. It never counts as a read. When the question returns, the box starts empty and the previous answer is shown inside the folded answer. Never edit this file; read it only when the user asks about their answers.
-- The number of reads sets the next date: 7, 21, 56, 140 days later. The fifth read graduates the question.
-- A question the user could not recall should be left unclicked: it stays due and returns in the next issue.
-- Never mark questions as read on the user's behalf.
+- There is no grading. The user clicks 「想得起來」 (answered without looking; checking the answer afterwards is fine) or 「先看了答案」 (needed the answer). This adds `recalled` or `peeked` to the question's `history`, once per issue. Clicking the same button again undoes it; the other button replaces it.
+- What the user types is saved by itself to `_review/answers.json`, by question id and issue date. It never counts as a result. When the question returns, the box starts empty and the previous answer is shown inside the folded answer. Never edit this file; read it only when the user asks about their answers.
+- `peeked`: returns after 7 days (`relearn_days`), until it is recalled.
+- `recalled` 1, 2, 3 times in a row: returns after 30, 90, 180 days (`review_days`). The fourth time graduates it. A `peeked` in between starts the row again.
+- Neither button: the user had no time. The question returns in the next issue.
+- Dates are derived from `history` on every run, so a changed interval also applies to old questions. An entry without `result` comes from an older version and counts as recalled.
+- Never click for the user.
 
 If the user pastes an answer or asks about a question, run `show <id> --answers`, open the note, and say briefly what is right, missing or wrong, with the source as `file.md:line`. This records nothing. Do not reveal the answer to a question they have not tried.
 
 ## Progress per month
 
-`_review/months/README.md` has one line per month; `_review/months/<YYYY-MM>.md` lists that month's topics, every question with its read count and next date, and the notes without a question. The script rewrites them after every change, including the read button, so never edit them. Run `months` to refresh them after new notes were written. Topic names come from `topics.md`; a new folder shows its path until the user renames the line.
+`_review/months/README.md` has one line per month; `_review/months/<YYYY-MM>.md` lists that month's topics, every question with its number of attempts and next date, and the notes without a question. The script rewrites them after every change, including the two buttons, so never edit them. Run `months` to refresh them after new notes were written. Topic names come from `topics.md`; a new folder shows its path until the user renames the line.
 
 Do not commit `_review/` unless the user asks.
