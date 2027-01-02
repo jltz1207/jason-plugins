@@ -4,6 +4,7 @@ All state lives in <vault>/_review/:
   topics.md        checklist of the folders that get questions, edited by the user
   config.json      excluded files, skipped notes, issue size, monthly limit
   questions.json   every question, its schedule and the dates it was read
+  answers.json     what the user typed, by question and issue date
   weekly/*         one generated issue per week, named by date, as .md and .html
   months/*         generated progress pages, one per calendar month plus README.md
 
@@ -33,6 +34,7 @@ INTERVALS = [7, 21, 56, 140]
 # A weekly session drifts by a day or two; do not push a question back a whole week for that.
 DUE_WINDOW_DAYS = 2
 PORT = 8765
+MAX_ANSWER = 20_000
 REQUIRED = ("note", "section", "type", "question", "answer")
 
 DEFAULT_CONFIG = {
@@ -88,6 +90,23 @@ class Bank:
         except TopicError as error:
             fail(error)
         self.by_id = {q["id"]: q for q in self.data["questions"]}
+
+    def answers(self):
+        try:
+            return read_json(self.root / "answers.json", {})
+        except ValueError as error:
+            fail(f"answers.json is not valid JSON: {error}")
+
+    def set_answer(self, question, day, text):
+        """Keep the text typed for this question in the issue of `day`; an empty text removes it."""
+        answers = self.answers()
+        mine = answers.pop(question["id"], {})
+        mine.pop(day, None)
+        if text.strip():
+            mine[day] = text
+        if mine:
+            answers[question["id"]] = dict(sorted(mine.items()))
+        write_json(self.root / "answers.json", dict(sorted(answers.items())))
 
     def save(self):
         write_json(self.root / "questions.json", self.data)
@@ -414,7 +433,7 @@ def cmd_show(bank, args):
 
 
 def cmd_serve(bank, args):
-    """Serve the latest issue on this computer, so that its buttons can update questions.json."""
+    """Serve the latest issue on this computer, so that it can save answers and reads."""
     bank.write_months()
     lock = threading.Lock()
     host = f"127.0.0.1:{args.port}"
@@ -436,6 +455,7 @@ def cmd_serve(bank, args):
             try:
                 with lock:
                     current = Bank(bank.vault)
+                    answers = current.answers()
             except SystemExit as error:
                 return self.reply(500, str(error))
             day = current.latest_issue()[0]
@@ -443,11 +463,12 @@ def cmd_serve(bank, args):
                 return self.reply(404, "no issue published yet")
             questions = [current.by_id[i] for i in current.data["issues"][day]]
             read = {q["id"] for q in questions if read_since(q, day)}
-            self.reply(200, issue_page(day, questions, read), "text/html")
+            self.reply(200, issue_page(day, questions, read, answers), "text/html")
 
         def do_POST(self):
             # Other websites cannot send this header or host without permission, so they cannot write here.
-            if self.headers.get("Host") != host or self.headers.get("X-Recall") != "1" or self.path != "/read":
+            trusted = self.headers.get("Host") == host and self.headers.get("X-Recall") == "1"
+            if not trusted or self.path not in ("/read", "/answer"):
                 return self.reply(403, "forbidden")
             try:
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -458,6 +479,11 @@ def cmd_serve(bank, args):
                     if body["issue"] != day or body["id"] not in current.data["issues"][day]:
                         return self.reply(409, "a newer issue exists; reload the page")
                     question = current.by_id[body["id"]]
+                    if self.path == "/answer":
+                        if not isinstance(body["text"], str) or len(body["text"]) > MAX_ANSWER:
+                            return self.reply(400, f"an answer is text of at most {MAX_ANSWER} characters")
+                        current.set_answer(question, day, body["text"])
+                        return self.reply(200, "saved")
                     current.set_read(question, bool(body["read"]), day, date.today())
             except (KeyError, TypeError, ValueError):
                 return self.reply(400, "bad request")

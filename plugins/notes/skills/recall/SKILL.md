@@ -92,11 +92,12 @@ Run this in the background, because it keeps serving until it is stopped:
 python "${CLAUDE_SKILL_DIR}/scripts/recall.py" --vault <vault> serve
 ```
 
-It opens the latest issue at `http://127.0.0.1:8765/`. Tell the user the address, and that double-clicking `_review/open.cmd` does the same without Claude. The buttons do not work when the `.html` file is opened directly.
+It opens the latest issue at `http://127.0.0.1:8765/`. Tell the user the address, and that double-clicking `_review/open.cmd` does the same without Claude. When the `.html` file is opened directly, the buttons do not work and typed answers stay in that browser.
 
 How the record works:
 
 - There is no grading. Clicking 「已讀」 adds today's date to the question's `history`; clicking again undoes it. Once per issue.
+- What the user types is saved by itself to `_review/answers.json`, by question id and issue date. It never counts as a read. When the question returns, the box starts empty and the previous answer is shown inside the folded answer. Never edit this file; read it only when the user asks about their answers.
 - The number of reads sets the next date: 7, 21, 56, 140 days later. The fifth read graduates the question.
 - A question the user could not recall should be left unclicked: it stays due and returns in the next issue.
 - Never mark questions as read on the user's behalf.

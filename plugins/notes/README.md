@@ -20,5 +20,5 @@
 
 - audio-to-notes、video-to-notes 需要 `ffmpeg` 與 Python 套件 `faster-whisper`（細節見各 skill 的 `references/pipeline.md`）。
 - mark-notes 沒給參數時，會從目前對話列出候選主題讓你選。
-- recall 第一次用時選 2–3 個主題資料夾；`publish` 只出刊不提問，給排程用。「已讀」按鈕要用本機 server 開啟（`/notes:recall` 或雙擊 vault 的 `_review/open.cmd`）。進度存在 vault 的 `_review/questions.json`，不會自動 commit。只需要 Python 3.9+。
+- recall 第一次用時選 2–3 個主題資料夾；`publish` 只出刊不提問，給排程用。「已讀」按鈕要用本機 server 開啟（`/notes:recall` 或雙擊 vault 的 `_review/open.cmd`）。進度存在 vault 的 `_review/questions.json`，打的答案自動存到 `_review/answers.json`（同一題再出現時可對照上次的答案），不會自動 commit。只需要 Python 3.9+。
 - 可用 `--stage` 只跑 pipeline 其中一段（例如只要逐字稿）。
