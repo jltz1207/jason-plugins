@@ -38,6 +38,12 @@ def head(vault):
     return (git(vault, "rev-parse", "HEAD") or "").strip()
 
 
+def not_ignored(vault):
+    """Tracked and new files that git does not ignore, or None without git."""
+    listed = git(vault, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
+    return None if listed is None else files(listed)
+
+
 def changed_since(vault, commit):
     """Files changed after `commit`, uncommitted ones included, or None if the commit is unknown here."""
     tracked = git(vault, "diff", "--name-only", "--relative", "-z", commit, "--")

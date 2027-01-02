@@ -31,7 +31,7 @@ from issue_html import SECTIONS, issue_page, state_text
 from issue_md import issue_markdown
 from month_pages import PROGRESS, UNDATED, month_page, note_month, overview_page, progress
 from topics import TEMPLATE, TopicError, append_undecided, find, new_folders, parse
-from vault_git import changed_since, fetch_main, head, newer_on_main
+from vault_git import changed_since, fetch_main, head, newer_on_main, not_ignored
 
 # A weekly session drifts by a day or two; do not push a question back a whole week for that.
 DUE_WINDOW_DAYS = 2
@@ -327,13 +327,17 @@ class Bank:
         return topic.name if topic else "其他"
 
     def notes(self):
-        """Every note of the vault, selected or not."""
+        """Every note of the vault, selected or not.
+
+        Ignored files stay on one computer, so counting them would make the month pages differ between computers.
+        """
+        shared = not_ignored(self.vault)
         found = []
         for folder, subfolders, files in os.walk(self.vault):
             # Skip tool folders (.git, .claude) and generated ones (_review, _flashcards).
             subfolders[:] = [d for d in subfolders if d[0] not in "._" and d != "node_modules"]
             rels = (Path(folder, name).relative_to(self.vault).as_posix() for name in files if name.endswith(".md"))
-            found += [rel for rel in rels if not self.excluded(rel)]
+            found += [rel for rel in rels if not self.excluded(rel) and (shared is None or rel in shared)]
         return sorted(found)
 
     def offer_new_folders(self, notes):
@@ -574,8 +578,10 @@ def cmd_show(bank, args):
 
 
 def cmd_serve(bank, args):
-    """Serve the latest issue and the page with every question on this computer, so that they can save."""
-    bank.write_months()
+    """Serve the latest issue and the page with every question on this computer, so that they can save.
+
+    Opening the pages changes no file; only answers and results do.
+    """
     lock = threading.Lock()
     host = f"127.0.0.1:{args.port}"
     url = f"http://{host}/"
