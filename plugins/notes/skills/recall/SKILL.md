@@ -40,6 +40,9 @@ python "${CLAUDE_SKILL_DIR}/scripts/recall.py" --vault <vault> plan
 **New questions.** Write exactly `new_questions_needed` of them (none if 0), spread over the configured topics.
 
 - Pick from `uncovered_notes` first. Prefer the basic concepts of a topic, the ones everything else in the folder builds on, over advanced techniques, command lists, logs and indexes. At most 2 questions per note in one issue.
+- **Monthly limit.** A note belongs to the calendar month of its `created` date, and a question to the month of its note. The notes of one month may have at most `monthly_limit` questions (default 15); `month_room` in the plan shows what is left and `add` refuses more. Use `add --over-limit` only when the user explicitly asks for more.
+- When the user asks for questions on a month, run `months`, read `_review/months/<YYYY-MM>.md`, and pick from its 「還沒有題目的筆記」. That list covers the whole vault, not only the configured topics.
+- When a note deserves no question (project document, steps, duplicate, or the user said no), add its path and a short reason in Chinese to `skipped_notes` in `config.json`, so that it is not proposed again.
 - Read each chosen note in full. Question and answer come only from the note; if the note marks a claim 推論 or 未實測, the answer says so.
 - `grep` the note path in `_flashcards/`: do not repeat a card that asks for a flag or a single fact. A basic concept may appear in both, because here it is explained in full sentences.
 - Where two notes hold concepts that are easy to confuse (bind mount / volume, dense / sparse), ask about both in the same issue.
@@ -95,5 +98,9 @@ How the record works:
 - Never mark questions as read on the user's behalf.
 
 If the user pastes an answer or asks about a question, run `show <id> --answers`, open the note, and say briefly what is right, missing or wrong, with the source as `file.md:line`. This records nothing. Do not reveal the answer to a question they have not tried.
+
+## Progress per month
+
+`_review/months/README.md` has one line per month; `_review/months/<YYYY-MM>.md` lists that month's topics, every question with its read count and next date, and the notes without a question. The script rewrites them after every change, including the read button, so never edit them. Run `months` to refresh them after new notes were written. New folders need a display name in `topic_names` in `config.json`, otherwise the first two folder names are shown.
 
 Do not commit `_review/` unless the user asks.

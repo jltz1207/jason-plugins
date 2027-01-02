@@ -4,6 +4,7 @@ All state lives in <vault>/_review/:
   config.json      topics, excluded files, issue size
   questions.json   every question, its schedule and the dates it was read
   issues/*         one generated issue per date, as .md and .html
+  months/*         generated progress pages, one per calendar month plus README.md
 
 Standard library only. Usage: python recall.py --vault <vault> <command>
 """
@@ -22,6 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from issue_html import issue_page
+from month_pages import UNDATED, month_page, note_month, overview_page
 
 # Days until the question returns after it was read 1, 2, 3, 4 times.
 # Reading it once more after the last interval graduates it.
@@ -35,6 +37,12 @@ DEFAULT_CONFIG = {
     "topics": [],
     "exclude": ["README.md", "CLAUDE.md", "CONTRIBUTING.md", "progress.md", "gap-analysis.md"],
     "issue_size": 12,
+    # Most questions the notes of one calendar month may have.
+    "monthly_limit": 15,
+    # Folder -> name shown on the month pages.
+    "topic_names": {},
+    # Path pattern -> why these notes get no question.
+    "skipped_notes": {},
 }
 
 
@@ -78,6 +86,59 @@ class Bank:
 
     def save(self):
         write_json(self.root / "questions.json", self.data)
+        self.write_months()
+
+    def skip_reason(self, rel):
+        return next((why for p, why in self.config["skipped_notes"].items() if fnmatch.fnmatch(rel, p)), None)
+
+    def excluded(self, rel):
+        return any(
+            fnmatch.fnmatch(rel.rsplit("/", 1)[-1], p) or fnmatch.fnmatch(rel, p) for p in self.config["exclude"]
+        )
+
+    def questions_by_month(self):
+        months = {}
+        for q in self.data["questions"]:
+            if q["status"] != "retired":
+                months.setdefault(q["month"], []).append(q)
+        return months
+
+    def month_room(self, month):
+        """How many more questions the notes of this month may have. Undated notes have no limit."""
+        if month == UNDATED:
+            return self.config["issue_size"]
+        return max(0, self.config["monthly_limit"] - len(self.questions_by_month().get(month, [])))
+
+    def write_months(self):
+        notes = {}
+        for folder, subfolders, files in os.walk(self.vault):
+            # Skip tool folders (.git, .claude) and generated ones (_review, _flashcards).
+            subfolders[:] = [d for d in subfolders if d[0] not in "._" and d != "node_modules"]
+            for name in files:
+                path = Path(folder, name)
+                rel = path.relative_to(self.vault).as_posix()
+                if name.endswith(".md") and not self.excluded(rel):
+                    notes.setdefault(note_month(path), []).append(rel)
+        undated = len(notes.pop(UNDATED, []))
+        questions = self.questions_by_month()
+        questions.pop(UNDATED, None)
+        issued = {i for ids in self.data["issues"].values() for i in ids}
+        limit = self.config["monthly_limit"]
+        months = {m: (sorted(notes.get(m, [])), questions.get(m, [])) for m in {*notes, *questions}}
+        pages = {"README.md": overview_page(months, undated, limit)}
+        for month, (rels, asked) in months.items():
+            skipped = {rel: why for rel in rels if (why := self.skip_reason(rel))}
+            pages[f"{month}.md"] = month_page(
+                month, rels, asked, skipped, self.config["topic_names"], limit, issued
+            )
+        folder = self.root / "months"
+        for name, text in pages.items():
+            path = folder / name
+            if not path.exists() or path.read_text(encoding="utf-8") != text:
+                write_text(path, text)
+        for path in folder.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9].md"):
+            if path.name not in pages:
+                path.unlink()
 
     def get(self, question_id):
         if question_id not in self.by_id:
@@ -94,7 +155,10 @@ class Bank:
         )
 
     def set_read(self, question, read, issue_day, today):
-        """Mark a question read, or undo that, once per issue. The schedule follows from the count."""
+        """Mark a question read, or undo that, once per issue. The schedule follows from the count.
+
+        Does not refresh the month pages: scanning the vault would delay the button.
+        """
         if question["status"] == "retired":
             fail(f"{question['id']} is retired")
         if read == read_since(question, issue_day):
@@ -110,7 +174,7 @@ class Bank:
         elif count <= len(INTERVALS):
             last = date.fromisoformat(question["history"][-1]["date"])
             question["due"] = (last + timedelta(days=INTERVALS[count - 1])).isoformat()
-        self.save()
+        write_json(self.root / "questions.json", self.data)
 
     def note_state(self, question):
         path = self.vault / question["note"]
@@ -125,10 +189,7 @@ class Bank:
                 fail(f"topic folder not found: {topic}")
             for path in sorted(folder.rglob("*.md")):
                 rel = path.relative_to(self.vault).as_posix()
-                if not any(
-                    fnmatch.fnmatch(path.name, p) or fnmatch.fnmatch(rel, p)
-                    for p in self.config["exclude"]
-                ):
+                if not self.excluded(rel) and not self.skip_reason(rel):
                     yield topic, rel
 
     def latest_issue(self):
@@ -169,7 +230,7 @@ def cmd_plan(bank, args):
         counts[q["note"]] = counts.get(q["note"], 0) + 1
     uncovered = {}
     for topic, rel in bank.notes():
-        if rel not in counts:
+        if rel not in counts and bank.month_room(note_month(bank.vault / rel)):
             uncovered.setdefault(topic, []).append(rel)
     day, pending = bank.latest_issue()
     result = {
@@ -183,6 +244,7 @@ def cmd_plan(bank, args):
             for q in selected
             if (state := bank.note_state(q)) != "ok"
         ],
+        "month_room": {m: bank.month_room(m) for m in sorted(bank.questions_by_month())},
         "uncovered_notes": uncovered,
         "covered_notes": counts,
     }
@@ -209,12 +271,19 @@ def cmd_add(bank, args):
         if item["question"] in asked:
             fail(f"duplicate question: {item['question']}")
         asked.add(item["question"])
+        item["month"] = note_month(bank.vault / item["note"])
+    if not args.over_limit:
+        for month in sorted({item["month"] for item in items} - {UNDATED}):
+            count, room = sum(item["month"] == month for item in items), bank.month_room(month)
+            if count > room:
+                fail(f"{month} has room for {room} more questions, not {count} (monthly_limit); nothing was added")
     number = max((int(q["id"][1:]) for q in bank.data["questions"]), default=0)
     for item in items:
         number += 1
         question = {
             "id": f"q{number:04d}",
             **{k: item[k] for k in REQUIRED},
+            "month": item["month"],
             "note_hash": note_hash(bank.vault / item["note"]),
             "created": args.date.isoformat(),
             "status": "active",
@@ -236,6 +305,7 @@ def cmd_edit(bank, args):
     updated = {**question, **changes}
     validate(bank, updated)
     updated["note_hash"] = note_hash(bank.vault / updated["note"])
+    updated["month"] = note_month(bank.vault / updated["note"])
     question.update(updated)
     bank.save()
     print(f"{args.id} now matches {question['note']}")
@@ -293,6 +363,12 @@ def cmd_publish(bank, args):
     print(issue.with_suffix(".html"))
 
 
+def cmd_months(bank, args):
+    """Refresh the month pages, e.g. after new notes were written."""
+    bank.write_months()
+    print(bank.root / "months" / "README.md")
+
+
 def cmd_show(bank, args):
     """Print questions. Answers stay hidden unless asked for."""
     ids = args.ids or bank.latest_issue()[1]
@@ -308,6 +384,7 @@ def cmd_show(bank, args):
 
 def cmd_serve(bank, args):
     """Serve the latest issue on this computer, so that its buttons can update questions.json."""
+    bank.write_months()
     lock = threading.Lock()
     host = f"127.0.0.1:{args.port}"
     url = f"http://{host}/"
@@ -354,6 +431,8 @@ def cmd_serve(bank, args):
                 return self.reply(409, str(error))
             result = {k: question[k] for k in ("due", "status")}
             self.reply(200, json.dumps({**result, "count": len(question["history"])}), "application/json")
+            with lock:
+                Bank(bank.vault).write_months()
 
         def log_message(self, *_):
             pass
@@ -401,6 +480,7 @@ def main():
     p.set_defaults(run=cmd_plan)
     p = sub.add_parser("add", help="add questions from a JSON list")
     p.add_argument("file")
+    p.add_argument("--over-limit", action="store_true", help="ignore monthly_limit")
     p.set_defaults(run=cmd_add)
     p = sub.add_parser("edit", help="mark a question as re-checked, optionally changing fields from a JSON object")
     p.add_argument("id")
@@ -411,6 +491,8 @@ def main():
     p.set_defaults(run=cmd_retire)
     p = sub.add_parser("publish", help="write the issue for today")
     p.set_defaults(run=cmd_publish)
+    p = sub.add_parser("months", help="refresh the progress page of each month")
+    p.set_defaults(run=cmd_months)
     p = sub.add_parser("show", help="unread questions of the latest issue, or the given ids")
     p.add_argument("ids", nargs="*")
     p.add_argument("--answers", action="store_true")
