@@ -24,12 +24,6 @@ def month_range(month):
     return f"01/{number:02d}/{year} – {calendar.monthrange(year, number)[1]}/{number:02d}/{year}"
 
 
-def topic_name(note, names):
-    """Longest matching folder in config `topic_names`, else the first two folders."""
-    matches = [folder for folder in names if note.startswith(folder + "/")]
-    return names[max(matches, key=len)] if matches else "/".join(note.split("/")[:-1][:2]) or "其他"
-
-
 def cell(text):
     return " ".join(text.split("\n```")[0].split()).replace("|", "\\|")
 
@@ -44,11 +38,11 @@ def progress(questions):
     return len(questions), unread, len(questions) - unread - graduated, graduated
 
 
-def month_page(month, notes, questions, skipped, names, limit, issued):
-    """`skipped` maps a note to why it gets no question; `issued` holds the ids already published."""
+def month_page(month, notes, questions, skipped, name_of, limit, issued, paused):
+    """`name_of` gives the topic name of a note; `paused` holds the ids whose topic is not selected; `skipped` maps a note to why it gets no question; `issued` holds the ids already published."""
     groups = {}
     for q in questions:
-        groups.setdefault(topic_name(q["note"], names), []).append(q)
+        groups.setdefault(name_of(q["note"]), []).append(q)
     ordered = sorted(groups.items(), key=lambda item: (-len(item[1]), item[0]))
     covered = {q["note"] for q in questions}
     waiting = [n for n in notes if n not in covered and n not in skipped]
@@ -73,6 +67,8 @@ def month_page(month, notes, questions, skipped, names, limit, issued):
             for q in sorted(group, key=lambda q: (q["note"], q["id"])):
                 if q["status"] == "graduated":
                     due = "畢業"
+                elif q["id"] in paused:
+                    due = "暫停"
                 elif q["history"]:
                     due = q["due"]
                 else:
@@ -80,11 +76,13 @@ def month_page(month, notes, questions, skipped, names, limit, issued):
                 lines.append(f"| {cell(q['question'])} | {link(q['note'])} | {len(q['history'])} 次 | {due} |")
     if waiting:
         lines += ["", "---", "## 還沒有題目的筆記", "", "<details>", f"<summary>{len(waiting)} 篇</summary>", ""]
-        lines += [f"- {topic_name(n, names)}：{link(n)}" for n in waiting]
+        lines += [f"- {name_of(n)}：{link(n)}" for n in waiting]
         lines += ["", "</details>"]
     if left_out:
-        lines += ["", "---", "## 不出題的筆記", "", "| 筆記 | 原因 |", "|---|---|"]
-        lines += [f"| {link(n)} | {cell(skipped[n])} |" for n in left_out]
+        lines += ["", "---", "## 不出題的筆記", "", "<details>", f"<summary>{len(left_out)} 篇</summary>", ""]
+        lines += ["| 主題 | 筆記 | 原因 |", "|---|---|---|"]
+        lines += [f"| {name_of(n)} | {link(n)} | {cell(skipped[n])} |" for n in left_out]
+        lines += ["", "</details>"]
     return "\n".join(lines) + "\n"
 
 

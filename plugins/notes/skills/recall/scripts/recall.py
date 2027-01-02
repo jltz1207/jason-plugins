@@ -1,7 +1,8 @@
 """Question bank, spacing schedule and weekly issue for the /notes:recall skill.
 
 All state lives in <vault>/_review/:
-  config.json      topics, excluded files, issue size
+  topics.md        checklist of the folders that get questions, edited by the user
+  config.json      excluded files, skipped notes, issue size, monthly limit
   questions.json   every question, its schedule and the dates it was read
   weekly/*         one generated issue per week, named by date, as .md and .html
   months/*         generated progress pages, one per calendar month plus README.md
@@ -24,6 +25,7 @@ from pathlib import Path
 
 from issue_html import issue_page
 from month_pages import UNDATED, month_page, note_month, overview_page
+from topics import TEMPLATE, TopicError, append_undecided, find, new_folders, parse
 
 # Days until the question returns after it was read 1, 2, 3, 4 times.
 # Reading it once more after the last interval graduates it.
@@ -34,14 +36,11 @@ PORT = 8765
 REQUIRED = ("note", "section", "type", "question", "answer")
 
 DEFAULT_CONFIG = {
-    "topics": [],
     "exclude": ["README.md", "CLAUDE.md", "CONTRIBUTING.md", "progress.md", "gap-analysis.md"],
-    "issue_size": 12,
+    "issue_size": 20,
     # Most questions the notes of one calendar month may have.
     "monthly_limit": 15,
-    # Folder -> name shown on the month pages.
-    "topic_names": {},
-    # Path pattern -> why these notes get no question.
+    # Path pattern -> why these notes get no question, although their topic is selected.
     "skipped_notes": {},
 }
 
@@ -82,6 +81,12 @@ class Bank:
         self.root = vault / "_review"
         self.config = {**DEFAULT_CONFIG, **read_json(self.root / "config.json", {})}
         self.data = read_json(self.root / "questions.json", {"questions": [], "issues": {}})
+        self.topics_path = self.root / "topics.md"
+        text = self.topics_path.read_text(encoding="utf-8") if self.topics_path.exists() else ""
+        try:
+            self.topics = parse(text, vault)
+        except TopicError as error:
+            fail(error)
         self.by_id = {q["id"]: q for q in self.data["questions"]}
 
     def save(self):
@@ -89,6 +94,11 @@ class Bank:
         self.write_months()
 
     def skip_reason(self, rel):
+        topic = find(self.topics, rel)
+        if not topic or not topic.decided:
+            return "主題未決定"
+        if not topic.selected:
+            return "主題未選"
         return next((why for p, why in self.config["skipped_notes"].items() if fnmatch.fnmatch(rel, p)), None)
 
     def excluded(self, rel):
@@ -111,17 +121,14 @@ class Bank:
 
     def write_months(self):
         notes = {}
-        for folder, subfolders, files in os.walk(self.vault):
-            # Skip tool folders (.git, .claude) and generated ones (_review, _flashcards).
-            subfolders[:] = [d for d in subfolders if d[0] not in "._" and d != "node_modules"]
-            for name in files:
-                path = Path(folder, name)
-                rel = path.relative_to(self.vault).as_posix()
-                if name.endswith(".md") and not self.excluded(rel):
-                    notes.setdefault(note_month(path), []).append(rel)
+        everything = self.notes()
+        self.offer_new_folders(everything)
+        for rel in everything:
+            notes.setdefault(note_month(self.vault / rel), []).append(rel)
         undated = len(notes.pop(UNDATED, []))
         questions = self.questions_by_month()
         questions.pop(UNDATED, None)
+        paused = {q["id"] for q in self.data["questions"] if not self.selected(q["note"])}
         issued = {i for ids in self.data["issues"].values() for i in ids}
         limit = self.config["monthly_limit"]
         months = {m: (sorted(notes.get(m, [])), questions.get(m, [])) for m in {*notes, *questions}}
@@ -129,7 +136,7 @@ class Bank:
         for month, (rels, asked) in months.items():
             skipped = {rel: why for rel in rels if (why := self.skip_reason(rel))}
             pages[f"{month}.md"] = month_page(
-                month, rels, asked, skipped, self.config["topic_names"], limit, issued
+                month, rels, asked, skipped, self.topic_name, limit, issued, paused
             )
         folder = self.root / "months"
         for name, text in pages.items():
@@ -147,7 +154,7 @@ class Bank:
 
     def due(self, today):
         limit = (today + timedelta(days=DUE_WINDOW_DAYS)).isoformat()
-        active = [q for q in self.data["questions"] if q["status"] == "active"]
+        active = [q for q in self.data["questions"] if q["status"] == "active" and self.selected(q["note"])]
         # Reviews before never-asked questions, then the most overdue first.
         return sorted(
             (q for q in active if q["due"] <= limit),
@@ -182,15 +189,30 @@ class Bank:
             return "missing"
         return "ok" if note_hash(path) == question["note_hash"] else "changed"
 
+    def selected(self, rel):
+        topic = find(self.topics, rel)
+        return bool(topic and topic.selected)
+
+    def topic_name(self, rel):
+        topic = find(self.topics, rel)
+        return topic.name if topic else "其他"
+
     def notes(self):
-        for topic in self.config["topics"]:
-            folder = self.vault / topic
-            if not folder.is_dir():
-                fail(f"topic folder not found: {topic}")
-            for path in sorted(folder.rglob("*.md")):
-                rel = path.relative_to(self.vault).as_posix()
-                if not self.excluded(rel) and not self.skip_reason(rel):
-                    yield topic, rel
+        """Every note of the vault, selected or not."""
+        found = []
+        for folder, subfolders, files in os.walk(self.vault):
+            # Skip tool folders (.git, .claude) and generated ones (_review, _flashcards).
+            subfolders[:] = [d for d in subfolders if d[0] not in "._" and d != "node_modules"]
+            rels = (Path(folder, name).relative_to(self.vault).as_posix() for name in files if name.endswith(".md"))
+            found += [rel for rel in rels if not self.excluded(rel)]
+        return sorted(found)
+
+    def offer_new_folders(self, notes):
+        folders = new_folders(self.topics, notes)
+        if folders and self.topics_path.exists():
+            text = append_undecided(self.topics_path.read_text(encoding="utf-8"), folders)
+            self.topics = parse(text, self.vault)
+            write_text(self.topics_path, text)
 
     def latest_issue(self):
         """Return (date, ids not read yet) of the newest issue, or (None, [])."""
@@ -207,20 +229,25 @@ class Bank:
 
 
 def cmd_init(bank, args):
-    path = bank.root / "config.json"
-    if path.exists():
-        fail(f"{path} already exists; edit it instead")
-    for topic in args.topics:
-        if not (bank.vault / topic).is_dir():
-            fail(f"topic folder not found: {topic}")
-    write_json(path, {**DEFAULT_CONFIG, "topics": args.topics})
+    if bank.topics_path.exists():
+        fail(f"{bank.topics_path} already exists; edit it instead")
+    lines = []
+    for folder in (folder.strip("/") for folder in args.topics):
+        if not (bank.vault / folder).is_dir():
+            fail(f"topic folder not found: {folder}")
+        lines.append(f"- [x] {folder} — `{folder}`\n")
+    write_text(bank.topics_path, TEMPLATE.replace("## 已決定\n", "## 已決定\n\n" + "".join(lines)))
+    bank = Bank(bank.vault)
+    if not (bank.root / "config.json").exists():
+        write_json(bank.root / "config.json", DEFAULT_CONFIG)
     bank.save()
-    print(f"created {path}")
+    print(f"created {bank.topics_path}")
 
 
 def cmd_plan(bank, args):
-    if not bank.config["topics"]:
-        fail("no topics configured; run init first")
+    bank.write_months()
+    if not any(topic.selected for topic in bank.topics.values()):
+        fail("no topics selected; run init first, or tick topics in _review/topics.md")
     size = bank.config["issue_size"]
     selected = bank.due(args.date)[:size]
     counts = {}
@@ -228,10 +255,12 @@ def cmd_plan(bank, args):
         if q["status"] == "retired":
             continue
         counts[q["note"]] = counts.get(q["note"], 0) + 1
-    uncovered = {}
-    for topic, rel in bank.notes():
-        if rel not in counts and bank.month_room(note_month(bank.vault / rel)):
-            uncovered.setdefault(topic, []).append(rel)
+    months = {}
+    for rel in bank.notes():
+        if rel not in counts and not bank.skip_reason(rel):
+            month = note_month(bank.vault / rel)
+            months.setdefault(month, {"room": bank.month_room(month), "notes_without_question": 0})
+            months[month]["notes_without_question"] += 1
     day, pending = bank.latest_issue()
     result = {
         "date": args.date.isoformat(),
@@ -244,8 +273,8 @@ def cmd_plan(bank, args):
             for q in selected
             if (state := bank.note_state(q)) != "ok"
         ],
-        "month_room": {m: bank.month_room(m) for m in sorted(bank.questions_by_month())},
-        "uncovered_notes": uncovered,
+        "undecided_topics": [t.folder for t in bank.topics.values() if not t.decided],
+        "months": dict(sorted(months.items(), reverse=True)),
         "covered_notes": counts,
     }
     print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -261,6 +290,8 @@ def validate(bank, item):
     lines = path.read_text(encoding="utf-8").splitlines()
     if not any(l.startswith("#") and l.lstrip("#").strip() == item["section"] for l in lines):
         fail(f"heading '{item['section']}' not found in {item['note']}")
+    if not bank.selected(item["note"]):
+        fail(f"topic not selected in topics.md: {item['note']}")
 
 
 def cmd_add(bank, args):
@@ -402,8 +433,11 @@ def cmd_serve(bank, args):
         def do_GET(self):
             if self.headers.get("Host") != host or self.path != "/":
                 return self.reply(404, "not found")
-            with lock:
-                current = Bank(bank.vault)
+            try:
+                with lock:
+                    current = Bank(bank.vault)
+            except SystemExit as error:
+                return self.reply(500, str(error))
             day = current.latest_issue()[0]
             if not day:
                 return self.reply(404, "no issue published yet")
@@ -459,8 +493,8 @@ def cmd_stats(bank, args):
     questions = [q for q in bank.data["questions"] if q["status"] != "retired"]
     print(f"questions: {len(questions)}, due now: {len(bank.due(args.date))}")
     print(f"graduated: {sum(q['status'] == 'graduated' for q in questions)}")
-    for topic in bank.config["topics"]:
-        mine = [q for q in questions if q["note"].startswith(topic + "/")]
+    for topic in sorted({bank.topic_name(q["note"]) for q in questions}):
+        mine = [q for q in questions if bank.topic_name(q["note"]) == topic]
         counts = [sum(len(q["history"]) == n for q in mine) for n in range(len(INTERVALS) + 2)]
         print(f"{topic}: " + ", ".join(f"read {n}x: {c}" for n, c in enumerate(counts) if c))
 
@@ -473,7 +507,7 @@ def main():
     parser.add_argument("--date", type=date.fromisoformat, default=date.today(), help="override today (testing)")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("init", help="create _review/config.json")
+    p = sub.add_parser("init", help="create _review/topics.md with these folders selected")
     p.add_argument("topics", nargs="+")
     p.set_defaults(run=cmd_init)
     p = sub.add_parser("plan", help="what is due, how many new questions are needed, candidate notes")
